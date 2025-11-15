@@ -15,11 +15,27 @@ from slixmpp.exceptions import IqError, IqTimeout
 
 
 class HolmesBot(ClientXMPP):
-    def __init__(self, jid, password):
+    def __init__(self, jid, password, room, nick):
         ClientXMPP.__init__(self, jid, password)
+
+        self.room = room
+        self.nick = nick
 
         self.add_event_handler("session_start", self.session_start)
         self.add_event_handler("message", self.message)
+
+        # The groupchat_message event is triggered whenever a message
+        # stanza is received from any chat room. If you also also
+        # register a handler for the 'message' event, MUC messages
+        # will be processed by both handlers.
+        self.add_event_handler("groupchat_message", self.muc_message)
+
+        # The groupchat_presence event is triggered whenever a
+        # presence stanza is received from any chat room, including
+        # any presences you send yourself. To limit event handling
+        # to a single room, use the events muc::room@server::presence,
+        # muc::room@server::got_online, or muc::room@server::got_offline.
+        self.add_event_handler("muc::%s::got_online" % self.room,
 
         # If you wanted more functionality, here's how to register plugins:
         # self.register_plugin('xep_0030') # Service Discovery
@@ -59,6 +75,8 @@ if __name__ == "__main__":
     # Read JID and password from environment variables
     jid = os.environ.get("XMPP_JID")
     password = os.environ.get("XMPP_PASS")
+    room = os.environ.get("XMPP_ROOM")
+    nick = os.environ.get("XMPP_NICK")
 
     # Check if environment variables are set
     if not jid or not password:
@@ -67,6 +85,6 @@ if __name__ == "__main__":
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)-8s %(message)s")
 
-    xmpp = HolmesBot(jid, password)
+    xmpp = HolmesBot(jid, password, room, nick)
     xmpp.connect()
     asyncio.get_event_loop().run_forever()
