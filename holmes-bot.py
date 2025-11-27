@@ -10,13 +10,15 @@ import asyncio
 import logging
 import os
 
-from slixmpp import ClientXMPP
-from slixmpp.exceptions import IqError, IqTimeout
+import slixmpp
+
+#  import ClientXMPP
+# from slixmpp.exceptions import IqError, IqTimeout
 
 
-class HolmesBot(ClientXMPP):
+class HolmesBot(slixmpp.ClientXMPP):
     def __init__(self, jid, password, room, nick):
-        ClientXMPP.__init__(self, jid, password)
+        slixmpp.ClientXMPP.__init__(self, jid, password)
 
         self.room = room
         self.nick = nick
@@ -35,11 +37,7 @@ class HolmesBot(ClientXMPP):
         # any presences you send yourself. To limit event handling
         # to a single room, use the events muc::room@server::presence,
         # muc::room@server::got_online, or muc::room@server::got_offline.
-        self.add_event_handler("muc::%s::got_online" % self.room,
-
-        # If you wanted more functionality, here's how to register plugins:
-        # self.register_plugin('xep_0030') # Service Discovery
-        self.register_plugin("xep_0199")  # XMPP Ping
+        self.add_event_handler("muc::%s::got_online" % self.room, self.muc_online)
 
         # Here's how to access plugins once you've registered them:
         # self['xep_0030'].add_feature('echo_demo')
@@ -70,6 +68,55 @@ class HolmesBot(ClientXMPP):
         if msg["type"] in ("chat", "normal"):
             msg.reply("Thanks for sending\n%(body)s" % msg).send()
 
+    def muc_message(self, msg):
+        """
+        Process incoming message stanzas from any chat room. Be aware
+        that if you also have any handlers for the 'message' event,
+        message stanzas may be processed by both handlers, so check
+        the 'type' attribute when using a 'message' event handler.
+
+        Whenever the bot's nickname is mentioned, respond to
+        the message.
+
+        IMPORTANT: Always check that a message is not from yourself,
+                    otherwise you will create an infinite loop responding
+                    to your own messages.
+
+        This handler will reply to messages that mention
+        the bot's nickname.
+
+        Arguments:
+            msg -- The received message stanza. See the documentation
+                    for stanza objects and the Message stanza to see
+                    how it may be used.
+        """
+        if msg["mucnick"] != self.nick and self.nick in msg["body"]:
+            self.send_message(
+                mto=msg["from"].bare,
+                mbody="I heard that, %s." % msg["mucnick"],
+                mtype="groupchat",
+            )
+
+    def muc_online(self, presence):
+        """
+        Process a presence stanza from a chat room. In this case,
+        presences from users that have just come online are
+        handled by sending a welcome message that includes
+        the user's nickname and role in the room.
+
+        Arguments:
+            presence -- The received presence stanza. See the
+                        documentation for the Presence stanza
+                        to see how else it may be used.
+        """
+        if presence["muc"]["nick"] != self.nick:
+            self.send_message(
+                mto=presence["from"].bare,
+                mbody="Hello, %s %s"
+                % (presence["muc"]["role"], presence["muc"]["nick"]),
+                mtype="groupchat",
+            )
+
 
 if __name__ == "__main__":
     # Read JID and password from environment variables
@@ -83,8 +130,12 @@ if __name__ == "__main__":
         logging.error("XMPP_JID and XMPP_PASS environment variables must be set")
         exit(1)
 
-    logging.basicConfig(level=logging.INFO, format="%(levelname)-8s %(message)s")
+    logging.basicConfig(level=logging.DEBUG, format="%(levelname)-8s %(message)s")
 
     xmpp = HolmesBot(jid, password, room, nick)
+    xmpp.register_plugin("xep_0030")  # Service Discovery
+    xmpp.register_plugin("xep_0045")  # Multi-User Chat
+    xmpp.register_plugin("xep_0199")  # XMPP Ping
+
     xmpp.connect()
     asyncio.get_event_loop().run_forever()
