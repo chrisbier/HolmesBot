@@ -63,6 +63,11 @@ class HolmesBot(slixmpp.ClientXMPP):
         # except IqTimeout:
         #     logging.error('Server is taking too long to respond')
         #     self.disconnect()
+        self.plugin['xep_0045'].join_muc(self.room,
+                                         self.nick,
+                                         # If a room password is needed, use:
+                                         # password=the_room_password,
+                                         )
 
     def message(self, msg):
         if msg["type"] in ("chat", "normal"):
