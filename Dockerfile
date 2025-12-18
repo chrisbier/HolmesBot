@@ -6,7 +6,7 @@ WORKDIR /app
 
 # Copy project files
 COPY pyproject.toml README.md ./
-COPY main.py ./
+COPY src/ src/
 
 # Install Python dependencies
 RUN pip install --no-cache-dir --upgrade pip \
@@ -21,4 +21,4 @@ RUN groupadd --gid 1001 app && \
 USER app
 
 # Default command
-CMD ["python", "holmes-bot.py"]
+CMD ["python3", "-m", "holmesbot.holmesbot"]
