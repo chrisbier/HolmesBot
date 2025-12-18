@@ -63,11 +63,12 @@ class HolmesBot(slixmpp.ClientXMPP):
         # except IqTimeout:
         #     logging.error('Server is taking too long to respond')
         #     self.disconnect()
-        self.plugin['xep_0045'].join_muc(self.room,
-                                         self.nick,
-                                         # If a room password is needed, use:
-                                         # password=the_room_password,
-                                         )
+        self.plugin["xep_0045"].join_muc(
+            self.room,
+            self.nick,
+            # If a room password is needed, use:
+            # password=the_room_password,
+        )
 
     def message(self, msg):
         if msg["type"] in ("chat", "normal"):
@@ -134,6 +135,9 @@ if __name__ == "__main__":
     if not jid or not password:
         logging.error("XMPP_JID and XMPP_PASS environment variables must be set")
         exit(1)
+
+    if not room or not nick:
+        logging.error("XMPP_NICK and XMPP_ROOM environment variables must be set")
 
     logging.basicConfig(level=logging.DEBUG, format="%(levelname)-8s %(message)s")
 
