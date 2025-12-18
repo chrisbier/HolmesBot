@@ -1,7 +1,22 @@
 [project]
-name = "holmesbot"
+name = "HolmesBot"
+authors = [
+    {name = "Chris Bier", email = "github@cymor.com"}
+]
 version = "0.1.0"
-description = "Add your description here"
+description = "An XMPP bot built from the exampes."
 readme = "README.md"
 requires-python = ">=3.13"
-dependencies = ["requests","slixmpp"]
+dependencies = [
+    "requests",
+    "slixmpp"
+]
+
+[build-system]
+requires = [
+    "uv_build >= 0.9.17, <0.10.0"
+    ]
+build-backend = "uv_build"
+
+[project.urls]
+Repository = "https://git.cymor.com/chris.bier/HolmesBot.git"
