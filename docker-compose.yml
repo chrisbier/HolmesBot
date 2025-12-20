@@ -1,0 +1,8 @@
+version: "3"
+
+services:
+    holmesbot:
+        container_name: holmesbot
+        image: chrisbier/holmesbot:v0.1.0a1
+        env_file: .docker-envvars
+        restart: always
