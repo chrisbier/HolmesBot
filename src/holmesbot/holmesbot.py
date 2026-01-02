@@ -7,13 +7,31 @@ https://pypi.org/project/slixmpp/#description
 """
 
 import asyncio
+import json
 import logging
 import os
+import sys
+from argparse import ArgumentParser
+from getpass import getpass
+from pathlib import Path
+from typing import Any, Dict, FrozenSet, Literal, NamedTuple, Optional, Set, Union
 
+# from slixmpp.clientxmpp import ClientXMPP
+# from slixmpp.jid import JID  # pylint: disable=no-name-in-module
+# from slixmpp.plugins import register_plugin  # type: ignore[attr-defined]
+# from slixmpp.plugins.xep_0045 import XEP_0045  # type: ignore[attr-defined]
+# from slixmpp.stanza import Message
+# from slixmpp.xmlstream.handler import CoroutineCallback
+# from slixmpp.xmlstream.matcher import MatchXPath
 import slixmpp
+from slixmpp_omemo import XEP_0384,
+    TrustLevel
 
-#  import ClientXMPP
-# from slixmpp.exceptions import IqError, IqTimeout
+from src.holmesbot.omemo import StorageImpl,
+    slixmpp_omemo,
+    XMPP_0384Impl
+
+log = logging.getLogger(__name__)
 
 
 class HolmesBot(slixmpp.ClientXMPP):
