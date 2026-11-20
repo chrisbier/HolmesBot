@@ -21,4 +21,4 @@ RUN groupadd --gid 1001 app && \
 USER app
 
 # Default command
-CMD ["python3", "-m", "holmesbot.holmesbot"]
+CMD ["python3", "-m", "holmesbot"]
