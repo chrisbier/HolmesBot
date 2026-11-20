@@ -2,7 +2,8 @@
 This is a simple bot that will be expanded as I get time.
 
 ## Current Features
-- Echo - basically repeating back what you say to it
+- Echo - repeats back private messages sent to it
+- Greeter - welcomes people joining the room and replies when mentioned
 
 ## Environment Variables
 - XMPP_JID
@@ -13,10 +14,20 @@ This is a simple bot that will be expanded as I get time.
   - The MUC room to join
 - XMPP_NICK
   - The MUC room nick to use
+- LOG_LEVEL (optional)
+  - Logging level, e.g. DEBUG or INFO (default INFO)
+
+## Development
+Requires [uv](https://docs.astral.sh/uv/).
+
+    uv sync                       # create the virtualenv
+    uv run pre-commit install     # run checks automatically on commit
+    scripts/check.sh              # ruff, mypy --strict, pytest
+    uv run python -m holmesbot    # run the bot (needs the env vars above)
+
+See [INSTRUCTIONS.md](INSTRUCTIONS.md) for architecture and how to write a plugin.
 
 ## TODOs
-- Unit Tests
-- Docker
 - OMEMO support
 - Weather Plugin
 - Calendar Plugin
