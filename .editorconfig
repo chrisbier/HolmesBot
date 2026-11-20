@@ -1,6 +1,4 @@
 # See http://editorconfig.org to read about the EditorConfig format.
-# - Automatically supported by VS2017+ and most common IDE or text editors.
-# - For older VS2010 to VS2015, install https://marketplace.visualstudio.com/items?itemName=EditorConfigTeam.EditorConfig
 
 # top-most EditorConfig file
 root = true
@@ -13,14 +11,8 @@ indent_size = 4
 insert_final_newline = true
 trim_trailing_whitespace = true
 
-[src/overlay*{cpp,h}]
-indent_size = 3
+[Makefile]
+indent_style = tab
 
-[src/{keybinds,vulkan}.{cpp,h}]
-indent_size = 3
-
-[src/mesa/**]
-indent_size = 3
-
-[meson.build]
+[*.{yml,yaml,toml}]
 indent_size = 2

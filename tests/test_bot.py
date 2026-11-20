@@ -62,7 +62,9 @@ async def test_failing_plugin_does_not_stop_others(
     good = Recorder([Reply("u@example.com/r", "ok", MessageKind.CHAT)])
     bot = make_bot([Exploder(), good], sent)
 
-    await bot.dispatch_message(IncomingMessage(MessageKind.CHAT, "u@example.com/r", "x"))
+    await bot.dispatch_message(
+        IncomingMessage(MessageKind.CHAT, "u@example.com/r", "x")
+    )
     await bot.dispatch_join(JoinEvent(ROOM, "bob", "member"))
 
     assert len(good.messages) == 1

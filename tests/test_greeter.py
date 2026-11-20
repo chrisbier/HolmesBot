@@ -22,7 +22,9 @@ async def test_ignores_partial_word_mention() -> None:
 
 
 async def test_ignores_own_messages() -> None:
-    assert await GreeterPlugin("Holmes").on_message(group("Holmes here", "Holmes")) == []
+    assert (
+        await GreeterPlugin("Holmes").on_message(group("Holmes here", "Holmes")) == []
+    )
 
 
 async def test_ignores_private_chat() -> None:
@@ -36,4 +38,6 @@ async def test_greets_new_participant() -> None:
 
 
 async def test_does_not_greet_itself() -> None:
-    assert await GreeterPlugin("Holmes").on_join(JoinEvent(ROOM, "Holmes", "member")) == []
+    assert (
+        await GreeterPlugin("Holmes").on_join(JoinEvent(ROOM, "Holmes", "member")) == []
+    )

@@ -1,0 +1,10 @@
+# Local-only CI: every commit must pass `scripts/check.sh`.
+repos:
+  - repo: local
+    hooks:
+      - id: make-check
+        name: check.sh (ruff, mypy --strict, pytest)
+        entry: scripts/check.sh
+        language: system
+        pass_filenames: false
+        always_run: true

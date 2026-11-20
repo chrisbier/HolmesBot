@@ -21,6 +21,7 @@ class GreeterPlugin(Plugin):
         self._nick = nick
 
     async def on_message(self, msg: IncomingMessage) -> list[Reply]:
+        """Reply to group messages that mention the bot (but not its own)."""
         if msg.kind is not MessageKind.GROUPCHAT:
             return []
         if msg.nick == self._nick or not mentions(self._nick, msg.body):
@@ -28,6 +29,7 @@ class GreeterPlugin(Plugin):
         return [Reply(msg.sender, f"I heard that, {msg.nick}.", MessageKind.GROUPCHAT)]
 
     async def on_join(self, event: JoinEvent) -> list[Reply]:
+        """Welcome a participant who joined the room."""
         if event.nick == self._nick:
             return []
         return [

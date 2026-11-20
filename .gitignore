@@ -51,8 +51,10 @@ docs/_build/
 # PyBuilder
 target/
 
-# EnvVars
+# EnvVars / secrets (never commit)
 .EnvVars
+.docker-envvars
+.env
 
 # Virtual environments / tool caches
 .venv/
