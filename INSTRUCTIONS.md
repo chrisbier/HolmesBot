@@ -34,7 +34,9 @@ Read from environment variables by `holmesbot.config.Settings.from_env()`:
 - `XMPP_JID`, `XMPP_PASS`, `XMPP_ROOM`, `XMPP_NICK`: required
 - `LOG_LEVEL`: optional, default `INFO`
 
-Docker uses `.docker-envvars` (see `docker-compose.yml`). **That file holds the
+Docker uses `.docker-envvars` (copy `.env.example`; see `docker-compose.yml`).
+The image is a multi-stage uv build from `uv.lock` and runs the `holmesbot`
+console script as a non-root user. **That file holds the
 bot password. It is gitignored: never commit it, print it, or paste its
 contents anywhere.**
 

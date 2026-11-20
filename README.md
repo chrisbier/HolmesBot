@@ -17,6 +17,12 @@ This is a simple bot that will be expanded as I get time.
 - LOG_LEVEL (optional)
   - Logging level, e.g. DEBUG or INFO (default INFO)
 
+## Docker
+Copy `.env.example` to `.docker-envvars`, fill it in, then:
+
+    docker build -t chrisbier/holmesbot:v0.1.0 .
+    docker compose up -d
+
 ## Development
 Requires [uv](https://docs.astral.sh/uv/).
 

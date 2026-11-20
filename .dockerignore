@@ -1,0 +1,13 @@
+.git
+.venv
+.claude
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+__pycache__
+tests
+examples
+# Never bake secrets into an image
+.docker-envvars
+.env
