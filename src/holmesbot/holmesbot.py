@@ -17,7 +17,7 @@ from typing import Any, Dict, FrozenSet, Literal, NamedTuple, Optional, Set, Uni
 # from slixmpp.xmlstream.matcher import MatchXPath
 import slixmpp
 
-# Import OMEMO plugin (registers XEP_0384Impl on import)
+# OMEMO plugin must be imported before session_start so XEP_0384Impl is registered
 import holmesbot.omemo  # noqa: F401
 
 log = logging.getLogger(__name__)
@@ -85,7 +85,8 @@ class HolmesBot(slixmpp.ClientXMPP):
             self.register_plugin(
                 "xep_0384",
                 {"json_file_path": self._omemo_data_path},
-            )
+                module=sys.modules["holmesbot.omemo"],
+            )  # OMEMO
 
     def message(self, msg):
         if msg["type"] in ("chat", "normal"):
@@ -170,9 +171,4 @@ if __name__ == "__main__":
     xmpp.register_plugin("xep_0199")  # XMPP Ping
 
     xmpp.connect()
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-    try:
-        loop.run_forever()
-    finally:
-        loop.close()
+    asyncio.get_event_loop().run_forever()
