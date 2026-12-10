@@ -15,10 +15,15 @@ RUN pip install --no-cache-dir --upgrade pip \
 # Create a non-root user for security
 RUN groupadd --gid 1001 app && \
     useradd --uid 1001 --gid 1001 --create-home --shell /bin/bash app && \
-    chown -R 1001:1001 /app
+    chown -R 1001:1001 /app && \
+    mkdir -p /app/omemo_keys && \
+    chown -R 1001:1001 /app/omemo_keys
 
 # Switch to the non-root user
 USER app
+
+# Create a volume for OMEMO keys persistence
+VOLUME /app/omemo_keys
 
 # Default command
 CMD ["python3", "-m", "holmesbot.holmesbot"]

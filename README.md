@@ -2,7 +2,10 @@
 This is a simple bot that will be expanded as I get time.
 
 ## Current Features
-- Echo - basically repeating back what you say to it
+- Echo - responds to private chat messages
+- MUC - joins a group chat room and responds to nick mentions
+- OMEMO - end-to-end encrypted messaging (XEP-0384)
+- Plugin architecture for extensibility
 
 ## Environment Variables
 - XMPP_JID
@@ -13,6 +16,8 @@ This is a simple bot that will be expanded as I get time.
   - The MUC room to join
 - XMPP_NICK
   - The MUC room nick to use
+- OMEMO_DATA_PATH (optional)
+  - Path to JSON file storing OMEMO keys. Leave unset to disable encryption.
 
 ## TODOs / Roadmap
 

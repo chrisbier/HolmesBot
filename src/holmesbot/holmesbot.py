@@ -1,11 +1,3 @@
-#!/usr/bin/env python3
-#
-"""
-Original source Slixmpp Boiler Plate EchoBot + MUC example
-
-https://pypi.org/project/slixmpp/#description
-"""
-
 import asyncio
 import json
 import logging
@@ -24,6 +16,9 @@ from typing import Any, Dict, FrozenSet, Literal, NamedTuple, Optional, Set, Uni
 # from slixmpp.xmlstream.handler import CoroutineCallback
 # from slixmpp.xmlstream.matcher import MatchXPath
 import slixmpp
+
+# Import OMEMO plugin (registers XEP_0384Impl on import)
+import holmesbot.omemo  # noqa: F401
 
 log = logging.getLogger(__name__)
 
@@ -152,12 +147,26 @@ if __name__ == "__main__":
         logging.error("XMPP_NICK and XMPP_ROOM environment variables must be set")
         exit(1)
 
+    omemo_data_path = os.environ.get("OMEMO_DATA_PATH")
+    if omemo_data_path:
+        omemo_path = Path(omemo_data_path)
+        omemo_path.parent.mkdir(parents=True, exist_ok=True)
+
     logging.basicConfig(level=logging.DEBUG, format="%(levelname)-8s %(message)s")
 
     xmpp = HolmesBot(jid, password, room, nick)
     xmpp.register_plugin("xep_0030")  # Service Discovery
     xmpp.register_plugin("xep_0045")  # Multi-User Chat
     xmpp.register_plugin("xep_0199")  # XMPP Ping
+
+    if omemo_data_path:
+        log.info("Registering OMEMO plugin")
+        xmpp.register_plugin("xep_0380")  # Explicit Message Encryption
+        xmpp.register_plugin(
+            "xep_0384",
+            {"json_file_path": omemo_data_path},
+            module=sys.modules["holmesbot.omemo"],
+        )  # OMEMO
 
     xmpp.connect()
     loop = asyncio.new_event_loop()
