@@ -88,9 +88,33 @@ class HolmesBot(slixmpp.ClientXMPP):
                 module=sys.modules["holmesbot.omemo"],
             )  # OMEMO
 
-    def message(self, msg):
+    async def message(self, msg):
+        """Handle all incoming messages, decrypting OMEMO if needed."""
+        xep_0384 = self.get("xep_0384")
+
+        # Try to decrypt OMEMO-encrypted messages
+        decrypted_msg = msg
+        if xep_0384 is not None:
+            namespace = xep_0384.is_encrypted(msg)
+            if namespace is not None:
+                try:
+                    decrypted_msg, _devinfo = await xep_0384.decrypt_message(msg)
+                    log.info(f"Decrypted OMEMO message from {msg['from']}: {decrypted_msg['body']}")
+                except Exception as e:  # pylint: disable=broad-exception-caught
+                    log.warning(f"Failed to decrypt OMEMO message: {e}")
+                    return
+
+        msg = decrypted_msg
+
         if msg["type"] in ("chat", "normal"):
+            if not msg.get("body"):
+                return
+            log.info(f"Received DM from {msg['from']}: {msg['body']}")
             msg.reply("Thanks for sending\n%(body)s" % msg).send()
+        elif msg["type"] == "groupchat":
+            if not msg.get("body"):
+                return
+            self.muc_message(msg)
 
     def muc_message(self, msg):
         """
