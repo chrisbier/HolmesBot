@@ -147,7 +147,7 @@ if __name__ == "__main__":
         logging.error("XMPP_NICK and XMPP_ROOM environment variables must be set")
         exit(1)
 
-    omemo_data_path = os.environ.get("OMEMO_DATA_PATH")
+    omemo_data_path = os.environ.get("OMEMO_DATA_PATH", "/app/omemo_keys.json")
     if omemo_data_path:
         omemo_path = Path(omemo_data_path)
         omemo_path.parent.mkdir(parents=True, exist_ok=True)
@@ -165,8 +165,7 @@ if __name__ == "__main__":
         xmpp.register_plugin(
             "xep_0384",
             {"json_file_path": omemo_data_path},
-            module=sys.modules["holmesbot.omemo"],
-        )  # OMEMO
+        )  # OMEMO (import holmesbot.omemo registers XEP_0384Impl globally)
 
     xmpp.connect()
     loop = asyncio.new_event_loop()
