@@ -14,11 +14,31 @@ This is a simple bot that will be expanded as I get time.
 - XMPP_NICK
   - The MUC room nick to use
 
-## TODOs
-- Unit Tests
-- Docker
-- OMEMO support
-- Weather Plugin
-- Calendar Plugin
-- LLM Plugin
-- HomeAssistant Plugin
+## TODOs / Roadmap
+
+### Phase 1: Core Architecture
+- [x] Docker deployment
+- [ ] Plugin/command architecture (no raw shell access — only pre-built command functions)
+- [ ] Admin access control (whitelist of JIDs allowed to run commands)
+- [ ] Per-plugin permission restrictions by JID
+
+### Phase 2: Integrations
+- [ ] LLM plugin (Ollama on local network, no API key)
+- [ ] HomeAssistant plugin (local network)
+- [ ] Weather plugin
+- [ ] Calendar plugin
+
+### Phase 3: Hardening & UX
+- [ ] Response size handling (truncation for large output, offer to save as file)
+- [ ] Private chat commands (distinct from MUC behavior)
+- [ ] Nick mention dispatch (`@HolmesBot <command>`)
+- [ ] Unit tests
+
+### Phase 4: Automation
+- [ ] Forgejo-runner integration for CI/CD bot commands
+- [ ] Scheduled tasks / cron
+
+### Security Notes
+- All commands are indirect: the bot calls pre-built functions, never runs raw user input as shell
+- Admin JID whitelist controls who can invoke commands
+- Plugins can restrict which JIDs are allowed per command

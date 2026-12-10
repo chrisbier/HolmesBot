@@ -24,12 +24,6 @@ from typing import Any, Dict, FrozenSet, Literal, NamedTuple, Optional, Set, Uni
 # from slixmpp.xmlstream.handler import CoroutineCallback
 # from slixmpp.xmlstream.matcher import MatchXPath
 import slixmpp
-from slixmpp_omemo import XEP_0384,
-    TrustLevel
-
-from src.holmesbot.omemo import StorageImpl,
-    slixmpp_omemo,
-    XMPP_0384Impl
 
 log = logging.getLogger(__name__)
 
@@ -156,6 +150,7 @@ if __name__ == "__main__":
 
     if not room or not nick:
         logging.error("XMPP_NICK and XMPP_ROOM environment variables must be set")
+        exit(1)
 
     logging.basicConfig(level=logging.DEBUG, format="%(levelname)-8s %(message)s")
 
@@ -165,4 +160,9 @@ if __name__ == "__main__":
     xmpp.register_plugin("xep_0199")  # XMPP Ping
 
     xmpp.connect()
-    asyncio.get_event_loop().run_forever()
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    try:
+        loop.run_forever()
+    finally:
+        loop.close()
