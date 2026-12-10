@@ -20,6 +20,9 @@ import slixmpp
 # OMEMO plugin must be imported before session_start so XEP_0384Impl is registered
 import holmesbot.omemo  # noqa: F401
 
+# Load command plugins
+from holmesbot.plugins.weather import WeatherPlugin  # noqa: F401
+
 log = logging.getLogger(__name__)
 
 
@@ -30,6 +33,9 @@ class HolmesBot(slixmpp.ClientXMPP):
         self.room = room
         self.nick = nick
         self._omemo_data_path = omemo_data_path
+        self._plugins: list = []
+
+        self._register_plugins()
 
         self.add_event_handler("session_start", self.session_start)
         self.add_event_handler("message", self.message)
@@ -110,11 +116,21 @@ class HolmesBot(slixmpp.ClientXMPP):
             if not msg.get("body"):
                 return
             log.info(f"Received DM from {msg['from']}: {msg['body']}")
-            msg.reply("Thanks for sending\n%(body)s" % msg).send()
+            # Try plugin dispatch first, fall back to echo
+            handled = await self._dispatch_plugins(msg)
+            if not handled:
+                msg.reply("Thanks for sending\n%(body)s" % msg).send()
+
         elif msg["type"] == "groupchat":
             if not msg.get("body"):
                 return
-            self.muc_message(msg)
+            # Try plugin dispatch first (handles nick-mention commands)
+            handled = await self._dispatch_plugins(msg)
+            if handled:
+                return
+            # Fall back to old behavior: respond to nick mentions
+            if self.nick in msg["body"]:
+                self.muc_message(msg)
 
     def muc_message(self, msg):
         """
@@ -164,6 +180,53 @@ class HolmesBot(slixmpp.ClientXMPP):
                 % (presence["muc"]["role"], presence["muc"]["nick"]),
                 mtype="groupchat",
             )
+
+    def _register_plugins(self) -> None:
+        """Instantiate and register all command plugins."""
+        self._plugins.append(WeatherPlugin())
+
+    @staticmethod
+    def _strip_nick(body: str, nick: str) -> str | None:
+        """Check if body starts with @nick and return the rest.
+
+        Returns None if the nick was not found.
+        """
+        prefix = f"@{nick}"
+        if body.lower().startswith(prefix):
+            return body[len(prefix) :].strip()
+        return None
+
+    async def _dispatch_plugins(self, msg: dict) -> bool:
+        """Try to match message body against registered plugins.
+
+        Returns True if a plugin handled the message.
+        """
+        body = msg["body"]
+        # For MUC, try to strip nick mention first
+        if msg["type"] == "groupchat":
+            stripped = self._strip_nick(body, self.nick)
+            if stripped is not None:
+                body = stripped
+
+        for plugin in self._plugins:
+            for prefix in plugin.get_command_prefixes():
+                if body.lower().startswith(prefix):
+                    args = body[len(prefix) :].strip()
+                    log.info(
+                        "Plugin '%s' matched command '%s' with args '%s'",
+                        plugin.__class__.__name__,
+                        prefix,
+                        args,
+                    )
+                    try:
+                        result = await plugin.handle_command(self, msg, args)
+                    except Exception:  # pylint: disable=broad-exception-caught
+                        log.exception("Plugin %s raised exception", plugin.__class__.__name__)
+                        result = "The plugin encountered an error."
+                    if result:
+                        msg.reply(result).send()
+                    return True
+        return False
 
 
 if __name__ == "__main__":
