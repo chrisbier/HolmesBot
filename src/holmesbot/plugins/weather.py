@@ -20,7 +20,7 @@ log = logging.getLogger(__name__)
 DEFAULT_LOCATION = "Gladstone, MO"
 
 # NWS API base URL
-NWS_API = "api.weather.gov"
+NWS_API = "https://api.weather.gov"
 
 # OpenStreetMap Nominatim for geocoding
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
