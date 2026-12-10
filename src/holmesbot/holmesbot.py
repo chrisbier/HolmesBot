@@ -24,11 +24,12 @@ log = logging.getLogger(__name__)
 
 
 class HolmesBot(slixmpp.ClientXMPP):
-    def __init__(self, jid, password, room, nick):
+    def __init__(self, jid, password, room, nick, omemo_data_path=None):
         slixmpp.ClientXMPP.__init__(self, jid, password)
 
         self.room = room
         self.nick = nick
+        self._omemo_data_path = omemo_data_path
 
         self.add_event_handler("session_start", self.session_start)
         self.add_event_handler("message", self.message)
@@ -76,6 +77,15 @@ class HolmesBot(slixmpp.ClientXMPP):
             # If a room password is needed, use:
             # password=the_room_password,
         )
+
+        # Register OMEMO after session start to avoid blocking plugin_init
+        if self._omemo_data_path:
+            log.info("Registering OMEMO plugin after session start")
+            self.register_plugin("xep_0380")  # Explicit Message Encryption
+            self.register_plugin(
+                "xep_0384",
+                {"json_file_path": self._omemo_data_path},
+            )
 
     def message(self, msg):
         if msg["type"] in ("chat", "normal"):
@@ -154,18 +164,10 @@ if __name__ == "__main__":
 
     logging.basicConfig(level=logging.DEBUG, format="%(levelname)-8s %(message)s")
 
-    xmpp = HolmesBot(jid, password, room, nick)
+    xmpp = HolmesBot(jid, password, room, nick, omemo_data_path=omemo_data_path)
     xmpp.register_plugin("xep_0030")  # Service Discovery
     xmpp.register_plugin("xep_0045")  # Multi-User Chat
     xmpp.register_plugin("xep_0199")  # XMPP Ping
-
-    if omemo_data_path:
-        log.info("Registering OMEMO plugin")
-        xmpp.register_plugin("xep_0380")  # Explicit Message Encryption
-        xmpp.register_plugin(
-            "xep_0384",
-            {"json_file_path": omemo_data_path},
-        )  # OMEMO (import holmesbot.omemo registers XEP_0384Impl globally)
 
     xmpp.connect()
     loop = asyncio.new_event_loop()
