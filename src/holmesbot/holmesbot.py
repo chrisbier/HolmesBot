@@ -192,7 +192,7 @@ class HolmesBot(slixmpp.ClientXMPP):
         Returns None if the nick was not found.
         """
         prefix = f"@{nick}"
-        if body.lower().startswith(prefix):
+        if body.lower().startswith(prefix.lower()):
             return body[len(prefix) :].strip()
         return None
 
