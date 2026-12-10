@@ -22,8 +22,8 @@ RUN groupadd --gid 1001 app && \
 # Switch to the non-root user
 USER app
 
-# Create a volume for OMEMO key persistence (JSON file)
-VOLUME /app/omemo_keys.json
+# Create a volume for OMEMO key persistence (directory)
+VOLUME /app/omemo_keys
 
 # Default command
 CMD ["python3", "-m", "holmesbot.holmesbot"]

@@ -5,7 +5,7 @@ services:
         env_file: .docker-envvars
         restart: always
         volumes:
-            - omemo_keys:/app/omemo_keys.json
+            - omemo_keys:/app/omemo_keys
 
 volumes:
     omemo_keys:

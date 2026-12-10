@@ -158,7 +158,7 @@ if __name__ == "__main__":
         logging.error("XMPP_NICK and XMPP_ROOM environment variables must be set")
         exit(1)
 
-    omemo_data_path = os.environ.get("OMEMO_DATA_PATH", "/app/omemo_keys.json")
+    omemo_data_path = os.environ.get("OMEMO_DATA_PATH", "/app/omemo_keys/keys.json")
     if omemo_data_path:
         omemo_path = Path(omemo_data_path)
         omemo_path.parent.mkdir(parents=True, exist_ok=True)
