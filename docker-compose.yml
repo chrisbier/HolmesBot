@@ -2,6 +2,7 @@ services:
     holmesbot:
         container_name: holmesbot
         image: chrisbier/holmesbot:v0.1.0a1
+        build: .
         env_file: .docker-envvars
         restart: always
         volumes:

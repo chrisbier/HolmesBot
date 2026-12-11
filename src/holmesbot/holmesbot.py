@@ -16,6 +16,12 @@ from typing import Any, Dict, FrozenSet, Literal, NamedTuple, Optional, Set, Uni
 # from slixmpp.xmlstream.handler import CoroutineCallback
 # from slixmpp.xmlstream.matcher import MatchXPath
 import slixmpp
+from slixmpp.jid import JID  # pylint: disable=no-name-in-module
+
+# Legacy OMEMO (eu.siacs.conversations.axolotl) namespace, per XEP-0384.
+# slixmpp_omemo currently only produces legacy OMEMO elements for outgoing
+# messages (no XEP-0420 SCE support yet), so EME metadata is set for it.
+OMEMO_LEGACY_NS = "eu.siacs.conversations.axolotl"
 
 # OMEMO plugin must be imported before session_start so XEP_0384Impl is registered
 import holmesbot.omemo  # noqa: F401
@@ -40,11 +46,9 @@ class HolmesBot(slixmpp.ClientXMPP):
         self.add_event_handler("session_start", self.session_start)
         self.add_event_handler("message", self.message)
 
-        # The groupchat_message event is triggered whenever a message
-        # stanza is received from any chat room. If you also also
-        # register a handler for the 'message' event, MUC messages
-        # will be processed by both handlers.
-        self.add_event_handler("groupchat_message", self.muc_message)
+        # MUC messages are handled in the 'message' event handler (see message());
+        # registering a separate 'groupchat_message' handler as well would process
+        # MUC messages twice and cause double replies.
 
         # The groupchat_presence event is triggered whenever a
         # presence stanza is received from any chat room, including
@@ -94,6 +98,55 @@ class HolmesBot(slixmpp.ClientXMPP):
                 module=sys.modules["holmesbot.omemo"],
             )  # OMEMO
 
+    async def send_reply(self, mto: JID, mtype: Literal["chat", "normal", "groupchat"], body: str) -> None:
+        """Send a reply, OMEMO-encrypted when possible, plaintext otherwise.
+
+        For groupchat (MUC) messages the reply is encrypted for every occupant
+        of the room; occupants without OMEMO get the plaintext fallback body
+        inside the same stanza.
+        """
+        xep_0384 = self.get("xep_0384")
+        if xep_0384 is not None:
+            try:
+                reply = self.make_message(mto=mto, mtype=mtype)
+                reply["body"] = body
+                reply.set_from(self.boundjid)
+
+                encrypt_for: Set[JID] = {mto}
+                if mtype == "groupchat":
+                    xep_0045 = self.get("xep_0045")
+                    if xep_0045 is not None:
+                        occupants: Set[JID] = set()
+                        for nick in xep_0045.get_roster(mto):
+                            real = xep_0045.get_jid_property(mto, nick, "jid")
+                            if real:
+                                occupants.add(JID(real))
+                        if occupants:
+                            encrypt_for = occupants
+
+                encrypted, errors = await xep_0384.encrypt_message(reply, encrypt_for)
+                if encrypted is None:
+                    log.warning("OMEMO produced nothing to send; falling back to plaintext")
+                    return self.send_message(mto=mto, mbody=body, mtype=mtype)
+                if errors:
+                    log.info(f"OMEMO encryption warnings: {errors}")
+                # Only send as encrypted if an OMEMO payload was actually
+                # produced (e.g. no recipient with OMEMO => plaintext fallback)
+                if encrypted.xml.findall(f"{{{OMEMO_LEGACY_NS}}}encrypted"):
+                    xep_0380 = self.get("xep_0380")
+                    if xep_0380 is not None:
+                        encrypted["eme"]["namespace"] = OMEMO_LEGACY_NS
+                        encrypted["eme"]["name"] = xep_0380.mechanisms.get(
+                            OMEMO_LEGACY_NS, "OMEMO"
+                        )
+                    log.info(f"Sending OMEMO-encrypted {mtype} message to {mto}")
+                    encrypted.send()
+                    return
+                log.warning("No OMEMO payload produced; sending plaintext")
+            except Exception:  # pylint: disable=broad-exception-caught
+                log.exception("OMEMO encryption failed; falling back to plaintext")
+        self.send_message(mto=mto, mbody=body, mtype=mtype)
+
     async def message(self, msg):
         """Handle all incoming messages, decrypting OMEMO if needed."""
         xep_0384 = self.get("xep_0384")
@@ -112,6 +165,13 @@ class HolmesBot(slixmpp.ClientXMPP):
 
         msg = decrypted_msg
 
+        # Ignore the bot's own messages (MUC reflections). Without this, the
+        # bot re-processes its own replies: a forecast answer starts with
+        # "Weather ...", matches the weather command prefix again, and the
+        # resulting failure replies re-trigger forever (self-reply loop).
+        if msg["type"] == "groupchat" and msg.get("mucnick") == self.nick:
+            return
+
         if msg["type"] in ("chat", "normal"):
             if not msg.get("body"):
                 return
@@ -119,7 +179,9 @@ class HolmesBot(slixmpp.ClientXMPP):
             # Try plugin dispatch first, fall back to echo
             handled = await self._dispatch_plugins(msg)
             if not handled:
-                msg.reply("Thanks for sending\n%(body)s" % msg).send()
+                await self.send_reply(
+                    JID(msg["from"].bare), "chat", "Thanks for sending\n%(body)s" % msg
+                )
 
         elif msg["type"] == "groupchat":
             if not msg.get("body"):
@@ -130,35 +192,25 @@ class HolmesBot(slixmpp.ClientXMPP):
                 return
             # Fall back to old behavior: respond to nick mentions
             if self.nick in msg["body"]:
-                self.muc_message(msg)
+                await self.muc_message(msg)
 
-    def muc_message(self, msg):
+    async def muc_message(self, msg):
         """
-        Process incoming message stanzas from any chat room. Be aware
-        that if you also have any handlers for the 'message' event,
-        message stanzas may be processed by both handlers, so check
-        the 'type' attribute when using a 'message' event handler.
-
-        Whenever the bot's nickname is mentioned, respond to
-        the message.
+        Process incoming message stanzas from a chat room and respond to
+        nick mentions.
 
         IMPORTANT: Always check that a message is not from yourself,
                     otherwise you will create an infinite loop responding
                     to your own messages.
 
-        This handler will reply to messages that mention
-        the bot's nickname.
-
         Arguments:
-            msg -- The received message stanza. See the documentation
-                    for stanza objects and the Message stanza to see
-                    how it may be used.
+            msg -- The received message stanza.
         """
         if msg["mucnick"] != self.nick and self.nick in msg["body"]:
-            self.send_message(
-                mto=msg["from"].bare,
-                mbody="I heard that, %s." % msg["mucnick"],
-                mtype="groupchat",
+            await self.send_reply(
+                JID(msg["from"].bare),
+                "groupchat",
+                "I heard that, %s." % msg["mucnick"],
             )
 
     def muc_online(self, presence):
@@ -174,11 +226,13 @@ class HolmesBot(slixmpp.ClientXMPP):
                         to see how else it may be used.
         """
         if presence["muc"]["nick"] != self.nick:
-            self.send_message(
-                mto=presence["from"].bare,
-                mbody="Hello, %s %s"
-                % (presence["muc"]["role"], presence["muc"]["nick"]),
-                mtype="groupchat",
+            asyncio.create_task(
+                self.send_reply(
+                    JID(presence["from"].bare),
+                    "groupchat",
+                    "Hello, %s %s"
+                    % (presence["muc"]["role"], presence["muc"]["nick"]),
+                )
             )
 
     def _register_plugins(self) -> None:
@@ -210,7 +264,12 @@ class HolmesBot(slixmpp.ClientXMPP):
 
         for plugin in self._plugins:
             for prefix in plugin.get_command_prefixes():
-                if body.lower().startswith(prefix):
+                p = prefix.lower()
+                # Require a word boundary after the prefix so that e.g. "w"
+                # only matches "w <args>" or "w" alone, not "weather" or "what"
+                if body.lower().startswith(p) and (
+                    len(body) == len(p) or body[len(p)] in " \t\n"
+                ):
                     args = body[len(prefix) :].strip()
                     log.info(
                         "Plugin '%s' matched command '%s' with args '%s'",
@@ -224,7 +283,9 @@ class HolmesBot(slixmpp.ClientXMPP):
                         log.exception("Plugin %s raised exception", plugin.__class__.__name__)
                         result = "The plugin encountered an error."
                     if result:
-                        msg.reply(result).send()
+                        await self.send_reply(
+                            JID(msg["from"].bare), msg["type"], result
+                        )
                     return True
         return False
 

@@ -44,6 +44,10 @@ class WeatherPlugin(Plugin):
         self, bot: Any, msg: dict, args: str
     ) -> str | None:
         location = args.strip() if args.strip() else self.default_location
+        # Guard against absurd queries (e.g. accidentally re-geocoding a
+        # previous error message) before hitting the geocoder
+        if len(location) > 100:
+            return "Location query is too long. Try a city name like 'Springfield, MO'."
         try:
             return await self.get_forecast(location)
         except requests.exceptions.Timeout:
