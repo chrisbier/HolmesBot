@@ -8,20 +8,9 @@ description = "An XMPP bot built from the exampes."
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
-    "slixmpp>=1.12.0",
-]
-
-[project.scripts]
-holmesbot = "holmesbot.__main__:main"
-
-[dependency-groups]
-dev = [
-    "mypy>=1.13",
-    "pre-commit>=4.0",
-    "pytest>=8.3",
-    "pytest-asyncio>=0.24",
-    "pytest-cov>=6.0",
-    "ruff>=0.8",
+    "requests",
+    "slixmpp",
+    "slixmpp_omemo"
 ]
 
 [tool.uv_build]
@@ -35,34 +24,3 @@ build-backend = "uv_build"
 
 [project.urls]
 Repository = "https://git.cymor.com/chris.bier/HolmesBot.git"
-
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-addopts = "--strict-markers --cov=holmesbot --cov-report=term-missing"
-asyncio_mode = "auto"
-asyncio_default_fixture_loop_scope = "function"
-
-[tool.coverage.run]
-branch = true
-
-[tool.ruff]
-line-length = 88
-target-version = "py313"
-extend-exclude = ["examples"]
-
-[tool.ruff.lint]
-# E/F: pycodestyle+pyflakes, I: isort, B: bugbear, UP: pyupgrade, SIM: simplify,
-# ASYNC: async pitfalls, RUF: ruff-specific, D: docstrings (Google style)
-select = ["E", "F", "I", "B", "UP", "SIM", "ASYNC", "RUF", "D"]
-ignore = ["D105", "D107", "D203", "D213"]
-
-[tool.ruff.lint.pydocstyle]
-convention = "google"
-
-[tool.ruff.lint.per-file-ignores]
-"tests/**" = ["D"]
-
-[tool.mypy]
-strict = true
-python_version = "3.13"
-files = ["src", "tests"]

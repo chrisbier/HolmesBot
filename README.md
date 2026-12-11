@@ -2,8 +2,11 @@
 This is a simple bot that will be expanded as I get time.
 
 ## Current Features
-- Echo - repeats back private messages sent to it
-- Greeter - welcomes people joining the room and replies when mentioned
+- Echo - responds to private chat messages
+- MUC - joins a group chat room and responds to nick mentions
+- OMEMO - end-to-end encrypted messaging (XEP-0384)
+- Plugin system - extensible command architecture
+- Weather - 5-day forecast via NWS API
 
 ## Environment Variables
 - XMPP_JID
@@ -14,28 +17,53 @@ This is a simple bot that will be expanded as I get time.
   - The MUC room to join
 - XMPP_NICK
   - The MUC room nick to use
-- LOG_LEVEL (optional)
-  - Logging level, e.g. DEBUG or INFO (default INFO)
+- OMEMO_DATA_PATH (optional)
+  - Path to JSON file storing OMEMO keys. Leave unset to disable encryption.
 
-## Docker
-Copy `.env.example` to `.docker-envvars`, fill it in, then:
+## Commands
 
-    docker build -t chrisbier/holmesbot:v0.1.0 .
-    docker compose up -d
+### Weather (`weather`, `w`)
+Returns a 5-day forecast from the National Weather Service.
 
-## Development
-Requires [uv](https://docs.astral.sh/uv/).
+**DM:**
+```
+weather
+weather Kansas City
+```
 
-    uv sync                       # create the virtualenv
-    uv run pre-commit install     # run checks automatically on commit
-    scripts/check.sh              # ruff, mypy --strict, pytest
-    uv run python -m holmesbot    # run the bot (needs the env vars above)
+**MUC (nick mention required):**
+```
+@HolmesBot weather
+@HolmesBot weather Tulsa
+```
 
-See [INSTRUCTIONS.md](INSTRUCTIONS.md) for architecture and how to write a plugin.
+Default location is Gladstone, MO.
 
-## TODOs
-- OMEMO support
-- Weather Plugin
-- Calendar Plugin
-- LLM Plugin
-- HomeAssistant Plugin
+## TODOs / Roadmap
+
+### Phase 1: Core Architecture
+- [x] Docker deployment
+- [x] Plugin/command architecture (no raw shell access — only pre-built command functions)
+- [ ] Admin access control (whitelist of JIDs allowed to run commands)
+- [ ] Per-plugin permission restrictions by JID
+
+### Phase 2: Integrations
+- [ ] LLM plugin (Ollama on local network, no API key)
+- [ ] HomeAssistant plugin (local network)
+- [x] Weather plugin (NWS API)
+- [ ] Calendar plugin
+
+### Phase 3: Hardening & UX
+- [ ] Response size handling (truncation for large output, offer to save as file)
+- [ ] Private chat commands (distinct from MUC behavior)
+- [x] Nick mention dispatch (`@HolmesBot <command>`)
+- [ ] Unit tests
+
+### Phase 4: Automation
+- [ ] Forgejo-runner integration for CI/CD bot commands
+- [ ] Scheduled tasks / cron
+
+### Security Notes
+- All commands are indirect: the bot calls pre-built functions, never runs raw user input as shell
+- Admin JID whitelist controls who can invoke commands
+- Plugins can restrict which JIDs are allowed per command
