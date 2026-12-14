@@ -44,6 +44,7 @@ class TestAdminAccessControl:
         """With no admin_jids set, commands work for everyone."""
         bot = _make_bot(admin_jids=None)
         plugin = MagicMock()
+        plugin.allowed_jids = None
         plugin.get_command_prefixes.return_value = ["test"]
         plugin.handle_command = AsyncMock(return_value="ok")
         bot._plugins = [plugin]
@@ -58,6 +59,7 @@ class TestAdminAccessControl:
         """A JID in the whitelist can run commands."""
         bot = _make_bot(admin_jids=frozenset({"admin@example.com"}))
         plugin = MagicMock()
+        plugin.allowed_jids = None
         plugin.get_command_prefixes.return_value = ["test"]
         plugin.handle_command = AsyncMock(return_value="ok")
         bot._plugins = [plugin]
@@ -86,6 +88,7 @@ class TestAdminAccessControl:
         """JID matching is case-insensitive."""
         bot = _make_bot(admin_jids=frozenset({"admin@example.com"}))
         plugin = MagicMock()
+        plugin.allowed_jids = None
         plugin.get_command_prefixes.return_value = ["test"]
         plugin.handle_command = AsyncMock(return_value="ok")
         bot._plugins = [plugin]
@@ -158,3 +161,97 @@ class TestAdminJidParsing:
         raw = "Admin@Example.COM"
         result = frozenset(j.strip().lower() for j in raw.split(",") if j.strip()) or None
         assert result == frozenset({"admin@example.com"})
+
+
+class TestPluginPermissions:
+    """Test per-plugin allowed_jids restrictions."""
+
+    @pytest.mark.asyncio
+    async def test_plugin_no_restriction_allows_all(self):
+        """Plugin with allowed_jids=None allows everyone (global check still applies)."""
+        bot = _make_bot(admin_jids=None)
+        plugin = MagicMock()
+        plugin.allowed_jids = None
+        plugin.get_command_prefixes.return_value = ["test"]
+        plugin.handle_command = AsyncMock(return_value="ok")
+        bot._plugins = [plugin]
+
+        msg = _make_msg("test hello", sender="anyone@example.com")
+        result = await bot._dispatch_plugins(msg)
+        assert result is True
+        plugin.handle_command.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_plugin_restricted_allowed_jid(self):
+        """A JID in the plugin's allowed_jids can use the plugin."""
+        bot = _make_bot(admin_jids=None)
+        plugin = MagicMock()
+        plugin.allowed_jids = frozenset({"admin@example.com"})
+        plugin.get_command_prefixes.return_value = ["test"]
+        plugin.handle_command = AsyncMock(return_value="ok")
+        bot._plugins = [plugin]
+
+        msg = _make_msg("test hello", sender="admin@example.com")
+        result = await bot._dispatch_plugins(msg)
+        assert result is True
+        plugin.handle_command.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_plugin_restricted_blocked_jid(self):
+        """A JID not in the plugin's allowed_jids gets 'Not authorized.'"""
+        bot = _make_bot(admin_jids=None)
+        plugin = MagicMock()
+        plugin.allowed_jids = frozenset({"admin@example.com"})
+        plugin.get_command_prefixes.return_value = ["test"]
+        plugin.handle_command = AsyncMock(return_value="ok")
+        bot._plugins = [plugin]
+        bot.send_reply = AsyncMock()
+
+        msg = _make_msg("test hello", sender="stranger@example.com")
+        result = await bot._dispatch_plugins(msg)
+        assert result is True  # "handled" — replied with Not authorized
+        plugin.handle_command.assert_not_called()
+        bot.send_reply.assert_called_once()
+        # Verify the reply text
+        call_args = bot.send_reply.call_args
+        assert call_args[0][2] == "Not authorized."
+
+    @pytest.mark.asyncio
+    async def test_plugin_restricted_case_insensitive(self):
+        """Plugin JID matching is case-insensitive."""
+        bot = _make_bot(admin_jids=None)
+        plugin = MagicMock()
+        plugin.allowed_jids = frozenset({"admin@example.com"})
+        plugin.get_command_prefixes.return_value = ["test"]
+        plugin.handle_command = AsyncMock(return_value="ok")
+        bot._plugins = [plugin]
+
+        msg = _make_msg("test hello", sender="ADMIN@Example.COM")
+        result = await bot._dispatch_plugins(msg)
+        assert result is True
+        plugin.handle_command.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_global_and_plugin_restrictions_combined(self):
+        """Both global ADMIN_JIDS and plugin allowed_jids must pass."""
+        bot = _make_bot(admin_jids=frozenset({"admin@example.com", "user@example.com"}))
+        plugin = MagicMock()
+        # Plugin is more restrictive than global
+        plugin.allowed_jids = frozenset({"admin@example.com"})
+        plugin.get_command_prefixes.return_value = ["test"]
+        plugin.handle_command = AsyncMock(return_value="ok")
+        bot._plugins = [plugin]
+        bot.send_reply = AsyncMock()
+
+        # admin passes both
+        msg = _make_msg("test hello", sender="admin@example.com")
+        result = await bot._dispatch_plugins(msg)
+        assert result is True
+        plugin.handle_command.assert_called_once()
+
+        # user passes global but fails plugin restriction
+        plugin.handle_command.reset_mock()
+        msg = _make_msg("test hello", sender="user@example.com")
+        result = await bot._dispatch_plugins(msg)
+        assert result is True  # "Not authorized" reply
+        plugin.handle_command.assert_not_called()

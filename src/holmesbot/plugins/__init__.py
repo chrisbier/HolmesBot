@@ -8,7 +8,15 @@ class Plugin(ABC):
     """Base class for HolmesBot plugins.
 
     Plugins register themselves with the bot and handle command dispatch.
+
+    Attributes:
+        allowed_jids: Optional per-plugin JID whitelist. If set, only these
+            bare JIDs (lowercase) can use this plugin's commands. The global
+            ADMIN_JIDS check still applies first. If None, no per-plugin
+            restriction.
     """
+
+    allowed_jids: frozenset[str] | None = None
 
     @abstractmethod
     def get_command_prefixes(self) -> list[str]:

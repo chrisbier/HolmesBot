@@ -294,6 +294,21 @@ class HolmesBot(slixmpp.ClientXMPP):
                 # only matches "w <args>" or "w" alone, not "weather" or "what"
                 if body.lower().startswith(p) and (len(body) == len(p) or body[len(p)] in " \t\n"):
                     args = body[len(prefix) :].strip()
+
+                    # Per-plugin access control
+                    if plugin.allowed_jids:
+                        sender_bare = msg["from"].bare.lower()
+                        if sender_bare not in plugin.allowed_jids:
+                            log.warning(
+                                "Plugin '%s' rejected: %s not in plugin allowed_jids",
+                                plugin.__class__.__name__,
+                                sender_bare,
+                            )
+                            await self.send_reply(
+                                JID(msg["from"].bare), msg["type"], "Not authorized."
+                            )
+                            return True
+
                     log.info(
                         "Plugin '%s' matched command '%s' with args '%s'",
                         plugin.__class__.__name__,
