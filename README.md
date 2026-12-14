@@ -1,120 +1,155 @@
-# HolmesBot a Slixmpp Bot based on example code from the Slixmpp project
-This is a simple bot that will be expanded as I get time.
+# HolmesBot
 
-## Current Features
-- Echo - responds to private chat messages
-- MUC - joins a group chat room and responds to nick mentions
-- OMEMO - end-to-end encrypted messaging (XEP-0384)
-- Plugin system - extensible command architecture
-- Weather - 5-day forecast via NWS API
-- Calendar - event lookup via CALDAV (Radicale)
+An XMPP chatbot built on [slixmpp](https://slixmpp.readthedocs.io/). Joins a MUC
+(group chat) room, answers private messages, and provides extensible commands
+through a plugin architecture. Supports OMEMO end-to-end encryption.
 
-## Environment Variables
-- XMPP_JID
-  - Your bot's JID
-- XMPP_PASS
-  - Your bot's password
-- XMPP_ROOM
-  - The MUC room to join
-- XMPP_NICK
-  - The MUC room nick to use
-- OMEMO_DATA_PATH (optional)
-  - Path to JSON file storing OMEMO keys. Leave unset to disable encryption.
-- CALDAV_URL (optional)
-  - CALDAV server URL, e.g. `http://localhost:5232/calendars/`
-- CALDAV_USER (optional)
-  - CALDAV username. Required for the calendar plugin.
-- CALDAV_PASS (optional)
-  - CALDAV password. Required for the calendar plugin.
-- ADMIN_JIDS (optional)
-  - Comma-separated list of bare JIDs allowed to run commands.
-    If unset, all JIDs are allowed. Example: `cymor@cymor.snikket.chat,other@example.com`
-- OLLAMA_URL (optional)
-  - Ollama server URL. Default: `http://localhost:11434`
-- OLLAMA_MODEL (optional)
-  - Default Ollama model. Default: `llama3.1`
-- OLLAMA_SYSTEM_PROMPT (optional)
-  - System prompt prepended to LLM conversations.
-- HA_URL (optional)
-  - Home Assistant base URL. Default: `http://homeassistant.local:8123`
-- HA_TOKEN (required for HA plugin)
-  - Long-lived access token for Home Assistant.
+## Features
 
-## Commands
+| Feature | Description |
+|---------|-------------|
+| DM echo | Responds to private chat messages |
+| MUC participation | Joins a group chat room, responds to `@nick` mentions |
+| OMEMO encryption | End-to-end encrypted messaging (XEP-0384) |
+| Plugin system | Extensible command architecture — add features without touching core |
+| Admin access control | `ADMIN_JIDS` whitelist restricts who can run commands |
+| Per-plugin permissions | `allowed_jids` on each plugin for fine-grained access |
+| MUC history filter | Ignores XEP-0203 delayed-delivery history on join |
 
-### Weather (`weather`, `w`)
-Returns a 5-day forecast from the National Weather Service.
+## Commands / Plugins
 
-**DM:**
-```
-weather
-weather Kansas City
+| Command | Plugin | Description |
+|---------|--------|-------------|
+| `weather`, `w` | Weather | 5-day forecast from NWS. `weather [city, state]` |
+| `calendar` | Calendar | CALDAV events. `calendar` = today, `calendar N` = next N days |
+| `chat` | LLM (Ollama) | Send a prompt to a local LLM. `chat <question>` |
+| `ha` | Home Assistant | Query state or call services. `ha <entity>` or `ha call <domain>.<service> <entity>` |
+
+All commands work in DM directly. In MUC, prefix with a nick mention:
+`@HolmesBot <command>`.
+
+## Quick Start (Docker)
+
+```bash
+# 1. Configure environment
+cp .env.example .docker-envvars
+# Edit .docker-envvars with your XMPP credentials and plugin settings
+
+# 2. Build and run
+docker compose up -d --build
+
+# 3. Check logs
+docker compose logs -f
 ```
 
-**MUC (nick mention required):**
-```
-@HolmesBot weather
-@HolmesBot weather Tulsa
-```
+The bot connects to your XMPP server, joins the MUC room, and starts
+responding to messages. OMEMO keys persist in a Docker volume.
 
-Default location is Gladstone, MO.
+## Development
 
-### Calendar (`calendar`)
-Shows events from a CALDAV calendar.
+### Prerequisites
 
-**DM:**
-```
-calendar
-calendar 3
-```
+- Python 3.13+
+- [uv](https://docs.astral.sh/uv/) package manager
 
-**MUC (nick mention required):**
-```
-@HolmesBot calendar
-@HolmesBot calendar 7
+### Setup
+
+```bash
+# Clone and install dependencies
+git clone <repo-url>
+cd HolmesBot
+uv sync
 ```
 
-`calendar` shows today's events. `calendar N` shows the next N days (max 30).
-Requires `CALDAV_URL`, `CALDAV_USER`, and `CALDAV_PASS` env vars.
+### Run Locally
 
-### Chat / LLM (`chat`)
-Sends a prompt to a local LLM via Ollama and returns the response.
+```bash
+# Set required env vars (or use a .env file)
+export XMPP_JID="bot@example.com"
+export XMPP_PASS="password"
+export XMPP_ROOM="room@muc.example.com"
+export XMPP_NICK="HolmesBot"
 
-**DM:**
-```
-chat what is XMPP?
-chat explain quantum computing in one sentence
-```
-
-**MUC (nick mention required):**
-```
-@HolmesBot chat what is XMPP?
+# Run the bot
+uv run python -m holmesbot.holmesbot
 ```
 
-Requires an Ollama server. Configure via `OLLAMA_URL`, `OLLAMA_MODEL`, and optionally
-`OLLAMA_SYSTEM_PROMPT` env vars.
+### Testing & Linting
 
-### Home Assistant (`ha`)
-Query entity states or call services on your Home Assistant instance.
+```bash
+# Run all checks (ruff lint, ruff format, mypy, pytest)
+bash scripts/check.sh
 
-**DM:**
-```
-ha light.kitchen
-ha call light.turn_on light.kitchen
-ha call light.turn_off light.kitchen
-ha call climate.set_temperature climate.living_room
-```
+# Auto-fix lint and formatting issues
+bash scripts/check.sh --fix
 
-**MUC (nick mention required):**
-```
-@HolmesBot ha light.kitchen
-@HolmesBot ha call light.turn_on light.kitchen
+# Run individual checks
+uv run ruff check .          # lint
+uv run ruff format --check . # formatting
+uv run mypy                  # type checking (strict mode)
+uv run pytest                # unit tests
+uv run pytest tests/test_llm.py -v  # a single test file
 ```
 
-`ha <entity_id>` shows the current state. `ha call <domain>.<service> <entity_id>`
-calls a service. Requires `HA_URL` and `HA_TOKEN` env vars.
+### Docker Build (local)
 
-## TODOs / Roadmap
+```bash
+docker build -t holmesbot:dev .
+docker run --env-file .docker-envvars --rm holmesbot:dev
+```
+
+## Configuration
+
+All configuration is via environment variables:
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `XMPP_JID` | Yes | Bot's JID (e.g. `bot@example.com`) |
+| `XMPP_PASS` | Yes | Bot's XMPP password |
+| `XMPP_ROOM` | Yes | MUC room JID (e.g. `room@muc.example.com`) |
+| `XMPP_NICK` | Yes | Nickname to use in the MUC room |
+| `OMEMO_DATA_PATH` | No | Path to OMEMO keys JSON file. Unset = no encryption |
+| `CALDAV_URL` | No | CALDAV server URL (calendar plugin) |
+| `CALDAV_USER` | No | CALDAV username |
+| `CALDAV_PASS` | No | CALDAV password |
+| `ADMIN_JIDS` | No | Comma-separated JIDs allowed to run commands |
+| `OLLAMA_URL` | No | Ollama server URL. Default: `http://localhost:11434` |
+| `OLLAMA_MODEL` | No | Default LLM model. Default: `llama3.1` |
+| `OLLAMA_SYSTEM_PROMPT` | No | System prompt for LLM conversations |
+| `HA_URL` | No | Home Assistant URL. Default: `http://homeassistant.local:8123` |
+| `HA_TOKEN` | No | Home Assistant long-lived access token |
+| `LOG_LEVEL` | No | Logging level. Default: `INFO` |
+
+## Adding a Plugin
+
+1. Create `src/holmesbot/plugins/<name>.py` with a class subclassing `Plugin`.
+2. Override `get_command_prefixes()` (return a list of trigger words).
+3. Override `handle_command(bot, msg, args)` (async; return a reply string or `None`).
+4. Register it in `holmesbot.py` → `_register_plugins()`.
+5. Add tests in `tests/test_<name>.py`.
+6. Run `bash scripts/check.sh` to verify everything passes.
+
+Optionally set `allowed_jids: frozenset[str]` on the plugin class to restrict
+which JIDs can use it (in addition to the global `ADMIN_JIDS` check).
+
+## Architecture
+
+```
+src/holmesbot/
+  holmesbot.py     HolmesBot(slixmpp.ClientXMPP) — the ONLY module importing slixmpp
+  omemo.py         Custom OMEMO (XEP-0384) implementation with JSON key storage
+  plugins/
+    __init__.py    Plugin base class (ABC: get_command_prefixes, handle_command)
+    weather.py     NWS weather forecast
+    calendar.py    CALDAV calendar event lookup
+    llm.py         Ollama LLM chat
+    homeassistant.py  Home Assistant state/service calls
+tests/             pytest suite (67 tests)
+scripts/check.sh   Single "is it good?" command
+examples/          Unmodified slixmpp sample code (reference only)
+```
+
+## Roadmap
 
 ### Phase 1: Core Architecture
 - [x] Docker deployment
@@ -126,20 +161,23 @@ calls a service. Requires `HA_URL` and `HA_TOKEN` env vars.
 - [x] LLM plugin (Ollama on local network, no API key)
 - [x] HomeAssistant plugin (local network)
 - [x] Weather plugin (NWS API)
-- [x] Calendar plugin
+- [x] Calendar plugin (CALDAV/Radicale)
 
 ### Phase 3: Hardening & UX
-- [ ] Response size handling (truncation for large output, offer to save as file)
+- [ ] Response size handling (split long replies into multiple messages)
 - [ ] Private chat commands (distinct from MUC behavior)
-- [x] Nick mention dispatch (`@HolmesBot <command>`)
-- [ ] Unit tests
+- [ ] Expand unit test coverage
 
 ### Phase 4: Automation
 - [ ] Forgejo-runner integration for CI/CD bot commands
 - [ ] Scheduled tasks / cron
 
-### Security Notes
-- All commands are indirect: the bot calls pre-built functions, never runs raw user input as shell
-- Admin JID whitelist (`ADMIN_JIDS`) controls who can invoke commands
-- Per-plugin `allowed_jids` attribute restricts specific plugins to specific JIDs
-- Blocked per-plugin commands get a "Not authorized." reply
+## Security Notes
+
+- All commands are indirect: the bot calls pre-built functions, never runs raw
+  user input as shell commands.
+- `ADMIN_JIDS` (global) controls who can invoke any command.
+- Per-plugin `allowed_jids` restricts specific plugins to specific JIDs.
+- Blocked per-plugin commands get a "Not authorized." reply.
+- OMEMO keys are stored in a Docker volume, never in the image.
+- Credentials are never logged.
