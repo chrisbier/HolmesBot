@@ -5,8 +5,8 @@ practices and fix bugs before giving code output.
 
 HolmesBot is a small XMPP bot built on [slixmpp](https://slixmpp.readthedocs.io/).
 It joins one MUC (group chat) room, answers private messages, and is extended
-through plugin modules. Implemented plugins: weather, calendar.
-Planned plugins: LLM, Home Assistant.
+through plugin modules. Implemented plugins: weather, calendar, LLM (Ollama).
+Planned plugins: Home Assistant.
 
 ## Commands
 
@@ -36,6 +36,7 @@ Read from environment variables by `holmesbot.config.Settings.from_env()`:
 - `OMEMO_DATA_PATH`: optional, default `/app/omemo_keys/keys.json`
 - `CALDAV_URL`, `CALDAV_USER`, `CALDAV_PASS`: optional, for the calendar plugin
 - `ADMIN_JIDS`: optional, comma-separated bare JIDs allowed to run commands
+- `OLLAMA_URL`, `OLLAMA_MODEL`, `OLLAMA_SYSTEM_PROMPT`: optional, for the LLM plugin
 - `LOG_LEVEL`: optional, default `INFO`
 
 Docker uses `.docker-envvars` (copy `.env.example`; see `docker-compose.yml`).
@@ -51,11 +52,12 @@ src/holmesbot/
   holmesbot.py     HolmesBot(slixmpp.ClientXMPP): the ONLY module importing slixmpp
   omemo.py         Custom OMEMO (XEP-0384) implementation with JSON key storage
   plugins/
-    __init__.py    Plugin base class (get_command_prefixes, handle_command)
+    __init__.py    Plugin base class (get_command_prefixes, handle_command, allowed_jids)
     weather.py     NWS weather forecast
     calendar.py    CALDAV calendar event lookup (Radicale)
-tests/             pytest; mirrors the source layout
-scripts/check.sh   the single "is it good?" command
+    llm.py         Ollama LLM chat
+  tests/             pytest; mirrors the source layout
+  scripts/check.sh   the single "is it good?" command
 examples/          unmodified slixmpp sample code, for reference only
 ```
 
