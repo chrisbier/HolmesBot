@@ -35,6 +35,7 @@ Read from environment variables by `holmesbot.config.Settings.from_env()`:
 - `XMPP_JID`, `XMPP_PASS`, `XMPP_ROOM`, `XMPP_NICK`: required
 - `OMEMO_DATA_PATH`: optional, default `/app/omemo_keys/keys.json`
 - `CALDAV_URL`, `CALDAV_USER`, `CALDAV_PASS`: optional, for the calendar plugin
+- `ADMIN_JIDS`: optional, comma-separated bare JIDs allowed to run commands
 - `LOG_LEVEL`: optional, default `INFO`
 
 Docker uses `.docker-envvars` (copy `.env.example`; see `docker-compose.yml`).

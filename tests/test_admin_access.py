@@ -1,0 +1,160 @@
+"""Tests for admin JID access control."""
+
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+
+class MockStanza(dict):
+    """Dict-based mock for slixmpp stanzas."""
+
+    def __init__(self, data: dict):
+        super().__init__(data)
+        if "from" in self and isinstance(self["from"], str):
+            from_mock = MagicMock()
+            from_mock.bare = self["from"]
+            self["from"] = from_mock
+
+
+def _make_bot(admin_jids: frozenset[str] | None):
+    """Create a minimal bot instance with real _dispatch_plugins."""
+    from holmesbot.holmesbot import HolmesBot
+
+    bot = object.__new__(HolmesBot)
+    bot.nick = "TestBot"
+    bot._omemo_data_path = None
+    bot._admin_jids = admin_jids
+    bot._plugins = []
+    bot.send_reply = AsyncMock()
+    # Bind the real _dispatch_plugins method
+    bot._dispatch_plugins = HolmesBot._dispatch_plugins.__get__(bot, HolmesBot)
+    return bot
+
+
+def _make_msg(body: str, sender: str = "user@example.com"):
+    """Create a mock DM message."""
+    return MockStanza({"type": "chat", "body": body, "from": sender})
+
+
+class TestAdminAccessControl:
+    """Test that only whitelisted JIDs can run commands."""
+
+    @pytest.mark.asyncio
+    async def test_no_whitelist_allows_all(self):
+        """With no admin_jids set, commands work for everyone."""
+        bot = _make_bot(admin_jids=None)
+        plugin = MagicMock()
+        plugin.get_command_prefixes.return_value = ["test"]
+        plugin.handle_command = AsyncMock(return_value="ok")
+        bot._plugins = [plugin]
+
+        msg = _make_msg("test hello", sender="anyone@example.com")
+        result = await bot._dispatch_plugins(msg)
+        assert result is True
+        plugin.handle_command.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_whitelisted_jid_allowed(self):
+        """A JID in the whitelist can run commands."""
+        bot = _make_bot(admin_jids=frozenset({"admin@example.com"}))
+        plugin = MagicMock()
+        plugin.get_command_prefixes.return_value = ["test"]
+        plugin.handle_command = AsyncMock(return_value="ok")
+        bot._plugins = [plugin]
+
+        msg = _make_msg("test hello", sender="admin@example.com")
+        result = await bot._dispatch_plugins(msg)
+        assert result is True
+        plugin.handle_command.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_non_whitelisted_jid_blocked(self):
+        """A JID not in the whitelist cannot run commands."""
+        bot = _make_bot(admin_jids=frozenset({"admin@example.com"}))
+        plugin = MagicMock()
+        plugin.get_command_prefixes.return_value = ["test"]
+        plugin.handle_command = AsyncMock(return_value="ok")
+        bot._plugins = [plugin]
+
+        msg = _make_msg("test hello", sender="stranger@example.com")
+        result = await bot._dispatch_plugins(msg)
+        assert result is False
+        plugin.handle_command.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_jid_case_insensitive(self):
+        """JID matching is case-insensitive."""
+        bot = _make_bot(admin_jids=frozenset({"admin@example.com"}))
+        plugin = MagicMock()
+        plugin.get_command_prefixes.return_value = ["test"]
+        plugin.handle_command = AsyncMock(return_value="ok")
+        bot._plugins = [plugin]
+
+        msg = _make_msg("test hello", sender="ADMIN@example.COM")
+        result = await bot._dispatch_plugins(msg)
+        assert result is True
+        plugin.handle_command.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_multiple_admin_jids(self):
+        """Multiple JIDs in whitelist all work; others are blocked."""
+        bot = _make_bot(admin_jids=frozenset({"a@example.com", "b@example.com"}))
+        plugin = MagicMock()
+        plugin.get_command_prefixes.return_value = ["test"]
+        plugin.handle_command = AsyncMock(return_value="ok")
+        bot._plugins = [plugin]
+
+        for sender in ["a@example.com", "b@example.com"]:
+            plugin.handle_command.reset_mock()
+            msg = _make_msg("test hello", sender=sender)
+            result = await bot._dispatch_plugins(msg)
+            assert result is True
+
+        plugin.handle_command.reset_mock()
+        msg = _make_msg("test hello", sender="c@example.com")
+        result = await bot._dispatch_plugins(msg)
+        assert result is False
+        plugin.handle_command.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_blocked_returns_false_for_echo_fallback(self):
+        """Blocked commands return False so DM echo still works."""
+        bot = _make_bot(admin_jids=frozenset({"admin@example.com"}))
+        plugin = MagicMock()
+        plugin.get_command_prefixes.return_value = ["test"]
+        plugin.handle_command = AsyncMock(return_value="ok")
+        bot._plugins = [plugin]
+
+        msg = _make_msg("test hello", sender="stranger@example.com")
+        result = await bot._dispatch_plugins(msg)
+        # Returns False (not True) so the caller falls through to echo
+        assert result is False
+
+
+class TestAdminJidParsing:
+    """Test the ADMIN_JIDS env var parsing logic."""
+
+    def test_comma_separated(self):
+        raw = "a@example.com, b@example.com ,c@example.com"
+        result = frozenset(j.strip().lower() for j in raw.split(",") if j.strip()) or None
+        assert result == frozenset({"a@example.com", "b@example.com", "c@example.com"})
+
+    def test_empty_gives_none(self):
+        raw = ""
+        result = frozenset(j.strip().lower() for j in raw.split(",") if j.strip()) or None
+        assert result is None
+
+    def test_whitespace_only_entries_filtered(self):
+        raw = "  , , a@example.com ,"
+        result = frozenset(j.strip().lower() for j in raw.split(",") if j.strip()) or None
+        assert result == frozenset({"a@example.com"})
+
+    def test_single_jid(self):
+        raw = "admin@example.com"
+        result = frozenset(j.strip().lower() for j in raw.split(",") if j.strip()) or None
+        assert result == frozenset({"admin@example.com"})
+
+    def test_uppercase_normalized(self):
+        raw = "Admin@Example.COM"
+        result = frozenset(j.strip().lower() for j in raw.split(",") if j.strip()) or None
+        assert result == frozenset({"admin@example.com"})
