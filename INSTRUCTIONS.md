@@ -5,7 +5,8 @@ practices and fix bugs before giving code output.
 
 HolmesBot is a small XMPP bot built on [slixmpp](https://slixmpp.readthedocs.io/).
 It joins one MUC (group chat) room, answers private messages, and is extended
-through plugin modules. Planned plugins: weather, calendar, LLM, Home Assistant.
+through plugin modules. Implemented plugins: weather, calendar.
+Planned plugins: LLM, Home Assistant.
 
 ## Commands
 
@@ -32,6 +33,8 @@ Never bypass it with `--no-verify`.
 Read from environment variables by `holmesbot.config.Settings.from_env()`:
 
 - `XMPP_JID`, `XMPP_PASS`, `XMPP_ROOM`, `XMPP_NICK`: required
+- `OMEMO_DATA_PATH`: optional, default `/app/omemo_keys/keys.json`
+- `CALDAV_URL`, `CALDAV_USER`, `CALDAV_PASS`: optional, for the calendar plugin
 - `LOG_LEVEL`: optional, default `INFO`
 
 Docker uses `.docker-envvars` (copy `.env.example`; see `docker-compose.yml`).
@@ -44,42 +47,49 @@ contents anywhere.**
 
 ```
 src/holmesbot/
-  __main__.py      entry point; build_plugins() lists the enabled plugins
-  config.py        Settings dataclass, ConfigError
-  models.py        IncomingMessage, JoinEvent, Reply, MessageKind, mentions()
-  bot.py           HolmesBot(slixmpp.ClientXMPP): the ONLY module importing slixmpp
+  holmesbot.py     HolmesBot(slixmpp.ClientXMPP): the ONLY module importing slixmpp
+  omemo.py         Custom OMEMO (XEP-0384) implementation with JSON key storage
   plugins/
-    base.py        Plugin base class (async on_message / on_join hooks)
-    echo.py        echoes private messages
-    greeter.py     welcomes joiners, replies when mentioned in the room
+    __init__.py    Plugin base class (get_command_prefixes, handle_command)
+    weather.py     NWS weather forecast
+    calendar.py    CALDAV calendar event lookup (Radicale)
 tests/             pytest; mirrors the source layout
 scripts/check.sh   the single "is it good?" command
 examples/          unmodified slixmpp sample code, for reference only
 ```
 
-Data flow: slixmpp event -> `bot.py` converts the stanza to a plain dataclass ->
-each plugin's hook returns `list[Reply]` -> `bot.py` sends them.
+The entry point is the `if __name__ == "__main__"` block in `holmesbot.py`,
+which reads env vars, instantiates the bot, registers plugins, and connects.
 
-**Key rule: only `bot.py` may import slixmpp.** Plugins and models use plain
-data only. This keeps plugins unit-testable without a network or mocks.
+Data flow: slixmpp event -> `holmesbot.py` decrypts OMEMO (if present) and
+forwards the stanza to plugin dispatch -> each plugin's `handle_command`
+returns a reply string -> `holmesbot.py` sends it (OMEMO-encrypted when
+possible).
+
+**Key rule: only `holmesbot.py` may import slixmpp.** Plugins use plain data
+only. This keeps plugins unit-testable without a network or mocks.
 
 ## Adding a plugin
 
 1. Create `src/holmesbot/plugins/<name>.py` with a class subclassing `Plugin`.
-   Override `on_message` and/or `on_join` (both `async`; return `[]` for "no
-   reply"). Pass any config (such as the bot's nick) via `__init__`.
-2. Register an instance in `build_plugins()` in `src/holmesbot/__main__.py`.
-3. Create `tests/test_<name>.py`. Build `IncomingMessage` / `JoinEvent` objects
-   and assert on the returned `Reply` list. See `tests/test_greeter.py`.
+   Override `get_command_prefixes` (return command prefixes) and
+   `handle_command` (async; return a reply string or `None`). Pass any config
+   (such as the bot's nick) via `__init__`.
+2. Register an instance in `_register_plugins()` in `src/holmesbot/holmesbot.py`.
+3. Create `tests/test_<name>.py`. Build message dicts and assert on the
+   returned reply string.
 4. Add the feature (and any new env var) to `README.md`.
 5. Run `scripts/check.sh`.
 
 Plugins must not block the event loop: use async libraries (e.g. `httpx`) for
-network I/O, never `requests` or `time.sleep`. If a plugin raises, `bot.py`
-logs it and carries on, but plugins should still handle expected errors.
+network I/O, or wrap blocking calls with `asyncio.to_thread()`. Never use
+`time.sleep`. If a plugin raises, `holmesbot.py` logs it and carries on, but
+plugins should still handle expected errors.
 
 ## Conventions
 
+- Use conventional commits, and explain why in the commit message.
+- Create branches for each new feature.
 - Full type hints; `mypy --strict` must pass. Avoid `Any` and `type: ignore`
   (explain any that you must add).
 - Google-style docstrings on public modules, classes and functions (enforced by
@@ -88,7 +98,10 @@ logs it and carries on, but plugins should still handle expected errors.
   Never log credentials.
 - Use dataclasses (`frozen=True, slots=True`) for plain data.
 - Add dependencies with `uv add <pkg>` (or `uv add --dev <pkg>`) so `uv.lock`
-  stays in sync. Do not create `requirements.txt`.
+  stays in sync. Do not create `requirements.txt`. Commit `uv.lock` with
+  dependency changes.
+- Branch naming: `topic/<Area>/<Description>` (e.g. `topic/Calendar/Initial`,
+  `topic/Omemo/Initial02`). One branch per feature or fix area.
 - Tests are `async def test_...` where needed (pytest-asyncio auto mode).
   Test behavior, including edge cases and failure paths; do not make network
   connections.
@@ -112,6 +125,6 @@ logs it and carries on, but plugins should still handle expected errors.
 ## Known gaps
 
 - MUC history replayed on join is treated as new messages (it should be
-  ignored).
-- `bot.py` event handlers and `__main__.py` have little test coverage.
-- Not yet implemented: OMEMO, weather, calendar, LLM and Home Assistant plugins.
+  ignored — check for a `<delay>` element per XEP-0203).
+- `holmesbot.py` event handlers have little test coverage.
+- Not yet implemented: LLM and Home Assistant plugins.
