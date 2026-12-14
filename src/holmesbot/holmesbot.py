@@ -28,7 +28,9 @@ from holmesbot.plugins.calendar import CalendarPlugin  # noqa: E402
 from holmesbot.plugins.forgejo import ForgejoPlugin  # noqa: E402
 from holmesbot.plugins.homeassistant import HomeAssistantPlugin  # noqa: E402
 from holmesbot.plugins.llm import LLMPlugin  # noqa: E402
+from holmesbot.plugins.remind import RemindPlugin  # noqa: E402
 from holmesbot.plugins.weather import WeatherPlugin  # noqa: E402
+from holmesbot.reminders import ReminderStore, run_reminder_checker  # noqa: E402
 
 log = logging.getLogger(__name__)
 
@@ -107,6 +109,17 @@ class HolmesBot(slixmpp.ClientXMPP):
                 {"json_file_path": self._omemo_data_path},
                 module=sys.modules["holmesbot.omemo"],
             )  # OMEMO
+
+        # Start reminder checker background task
+        self._reminder_stop = asyncio.Event()
+
+        async def _send_reminder(jid: str, message: str) -> None:
+            await self.send_reply(JID(jid), "chat", message)
+
+        asyncio.create_task(
+            run_reminder_checker(self._reminder_store, _send_reminder, self._reminder_stop)
+        )
+        log.info("Reminder checker started")
 
     async def send_reply(
         self, mto: JID, mtype: Literal["chat", "normal", "groupchat"], body: str
@@ -271,6 +284,8 @@ class HolmesBot(slixmpp.ClientXMPP):
         self._plugins.append(LLMPlugin())
         self._plugins.append(HomeAssistantPlugin())
         self._plugins.append(ForgejoPlugin())
+        self._reminder_store = ReminderStore()
+        self._plugins.append(RemindPlugin(store=self._reminder_store))
 
     @staticmethod
     def _strip_nick(body: str, nick: str) -> str | None:
