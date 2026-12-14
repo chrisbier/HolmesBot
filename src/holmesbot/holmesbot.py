@@ -172,6 +172,15 @@ class HolmesBot(slixmpp.ClientXMPP):
         if msg["type"] == "groupchat" and msg.get("mucnick") == self.nick:
             return
 
+        # Ignore MUC history messages (XEP-0203 delayed delivery). When the
+        # bot joins a room, the server replays recent history with a <delay>
+        # element. Processing these as new messages would cause the bot to
+        # respond to old messages or trigger commands from history.
+        if msg["type"] == "groupchat":
+            if msg.xml.find("{urn:xmpp:delay}delay") is not None:
+                log.debug("Ignoring MUC history message from %s", msg["from"])
+                return
+
         if msg["type"] in ("chat", "normal"):
             if not msg.get("body"):
                 return

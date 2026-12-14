@@ -111,7 +111,5 @@ logs it and carries on, but plugins should still handle expected errors.
 
 ## Known gaps
 
-- MUC history replayed on join is treated as new messages (it should be
-  ignored).
-- `bot.py` event handlers and `__main__.py` have little test coverage.
-- Not yet implemented: OMEMO, weather, calendar, LLM and Home Assistant plugins.
+- `holmesbot.py` event handlers have little test coverage.
+- Not yet implemented: LLM and Home Assistant plugins.
