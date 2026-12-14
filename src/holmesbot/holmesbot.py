@@ -115,7 +115,17 @@ class HolmesBot(slixmpp.ClientXMPP):
         For groupchat (MUC) messages the reply is encrypted for every occupant
         of the room; occupants without OMEMO get the plaintext fallback body
         inside the same stanza.
+
+        Messages longer than 2000 characters are split into multiple messages
+        at paragraph, then newline, then word boundaries.
         """
+        for chunk in self._split_message(body):
+            await self._send_single(mto, mtype, chunk)
+
+    async def _send_single(
+        self, mto: JID, mtype: Literal["chat", "normal", "groupchat"], body: str
+    ) -> None:
+        """Send a single message chunk (already within size limit)."""
         xep_0384 = self.get("xep_0384")
         if xep_0384 is not None:
             try:
@@ -270,6 +280,49 @@ class HolmesBot(slixmpp.ClientXMPP):
         if body.lower().startswith(prefix.lower()):
             return body[len(prefix) :].strip()
         return None
+
+    @staticmethod
+    def _split_message(body: str, max_len: int = 2000) -> list[str]:
+        """Split a message into chunks of at most max_len characters.
+
+        Prefers breaking at paragraph boundaries (\\n\\n), then newlines,
+        then word boundaries. Short messages return a single-element list.
+        """
+        if not body:
+            return []
+        if len(body) <= max_len:
+            return [body]
+
+        chunks: list[str] = []
+        remaining = body
+
+        while len(remaining) > max_len:
+            # Try paragraph break first
+            cut = remaining.find("\n\n", max_len // 2, max_len)
+            if cut != -1:
+                chunks.append(remaining[:cut].rstrip())
+                remaining = remaining[cut + 2 :].lstrip()
+                continue
+            # Try single newline
+            cut = remaining.find("\n", max_len // 2, max_len)
+            if cut != -1:
+                chunks.append(remaining[:cut].rstrip())
+                remaining = remaining[cut + 1 :].lstrip()
+                continue
+            # Try word boundary
+            cut = remaining.rfind(" ", max_len // 2, max_len)
+            if cut != -1:
+                chunks.append(remaining[:cut].rstrip())
+                remaining = remaining[cut + 1 :].lstrip()
+                continue
+            # Hard cut (no good boundary found)
+            chunks.append(remaining[:max_len])
+            remaining = remaining[max_len:]
+
+        if remaining:
+            chunks.append(remaining)
+
+        return [c for c in chunks if c]
 
     async def _dispatch_plugins(self, msg: dict[str, Any]) -> bool:
         """Try to match message body against registered plugins.
