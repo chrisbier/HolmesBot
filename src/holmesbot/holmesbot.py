@@ -24,6 +24,7 @@ OMEMO_LEGACY_NS = "eu.siacs.conversations.axolotl"
 import holmesbot.omemo  # noqa: F401, E402
 
 # Load command plugins
+from holmesbot.plugins.calendar import CalendarPlugin  # noqa: E402
 from holmesbot.plugins.weather import WeatherPlugin  # noqa: E402
 
 log = logging.getLogger(__name__)
@@ -242,6 +243,7 @@ class HolmesBot(slixmpp.ClientXMPP):
     def _register_plugins(self) -> None:
         """Instantiate and register all command plugins."""
         self._plugins.append(WeatherPlugin())
+        self._plugins.append(CalendarPlugin())
 
     @staticmethod
     def _strip_nick(body: str, nick: str) -> str | None:

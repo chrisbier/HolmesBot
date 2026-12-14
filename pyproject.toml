@@ -8,6 +8,7 @@ description = "An XMPP bot built from the exampes."
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "caldav>=3.7.0",
     "requests",
     "slixmpp",
     "slixmpp_omemo",
