@@ -29,6 +29,12 @@ This is a simple bot that will be expanded as I get time.
 - ADMIN_JIDS (optional)
   - Comma-separated list of bare JIDs allowed to run commands.
     If unset, all JIDs are allowed. Example: `cymor@cymor.snikket.chat,other@example.com`
+- OLLAMA_URL (optional)
+  - Ollama server URL. Default: `http://localhost:11434`
+- OLLAMA_MODEL (optional)
+  - Default Ollama model. Default: `llama3.1`
+- OLLAMA_SYSTEM_PROMPT (optional)
+  - System prompt prepended to LLM conversations.
 
 ## Commands
 
@@ -67,6 +73,23 @@ calendar 3
 `calendar` shows today's events. `calendar N` shows the next N days (max 30).
 Requires `CALDAV_URL`, `CALDAV_USER`, and `CALDAV_PASS` env vars.
 
+### Chat / LLM (`chat`)
+Sends a prompt to a local LLM via Ollama and returns the response.
+
+**DM:**
+```
+chat what is XMPP?
+chat explain quantum computing in one sentence
+```
+
+**MUC (nick mention required):**
+```
+@HolmesBot chat what is XMPP?
+```
+
+Requires an Ollama server. Configure via `OLLAMA_URL`, `OLLAMA_MODEL`, and optionally
+`OLLAMA_SYSTEM_PROMPT` env vars.
+
 ## TODOs / Roadmap
 
 ### Phase 1: Core Architecture
@@ -76,7 +99,7 @@ Requires `CALDAV_URL`, `CALDAV_USER`, and `CALDAV_PASS` env vars.
 - [x] Per-plugin permission restrictions by JID
 
 ### Phase 2: Integrations
-- [ ] LLM plugin (Ollama on local network, no API key)
+- [x] LLM plugin (Ollama on local network, no API key)
 - [ ] HomeAssistant plugin (local network)
 - [x] Weather plugin (NWS API)
 - [x] Calendar plugin
