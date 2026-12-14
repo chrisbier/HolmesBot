@@ -23,7 +23,7 @@ through a plugin architecture. Supports OMEMO end-to-end encryption.
 | `weather`, `w` | Weather | 5-day forecast from NWS. `weather [city, state]` |
 | `calendar` | Calendar | CALDAV events. `calendar` = today, `calendar N` = next N days |
 | `chat` | LLM (Ollama) | Send a prompt to a local LLM. `chat <question>` |
-| `ha` | Home Assistant | Query state or call services. `ha <entity>` or `ha call <domain>.<service> <entity>` |
+| `ha` | Home Assistant | Query state or call services. `ha <entity>` or `ha call <domain>.<service> <entity>`. **DM only.** |
 
 All commands work in DM directly. In MUC, prefix with a nick mention:
 `@HolmesBot <command>`.
@@ -165,7 +165,7 @@ examples/          Unmodified slixmpp sample code (reference only)
 
 ### Phase 3: Hardening & UX
 - [x] Response size handling (split long replies into multiple messages)
-- [ ] Private chat commands (distinct from MUC behavior)
+- [x] Private chat commands (dm_only flag, HA plugin is DM-only)
 - [ ] Expand unit test coverage
 
 ### Phase 4: Automation
