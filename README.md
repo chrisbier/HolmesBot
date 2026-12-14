@@ -166,7 +166,7 @@ examples/          Unmodified slixmpp sample code (reference only)
 ### Phase 3: Hardening & UX
 - [x] Response size handling (split long replies into multiple messages)
 - [x] Private chat commands (dm_only flag, HA plugin is DM-only)
-- [ ] Expand unit test coverage
+- [x] Expand unit test coverage (127 tests across all plugins + dispatch)
 
 ### Phase 4: Automation
 - [ ] Forgejo-runner integration for CI/CD bot commands
