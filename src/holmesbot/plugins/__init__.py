@@ -14,9 +14,12 @@ class Plugin(ABC):
             bare JIDs (lowercase) can use this plugin's commands. The global
             ADMIN_JIDS check still applies first. If None, no per-plugin
             restriction.
+        dm_only: If True, this plugin's commands only work in private chat
+            (DM). In MUC (groupchat), the bot replies with a notice.
     """
 
     allowed_jids: frozenset[str] | None = None
+    dm_only: bool = False
 
     @abstractmethod
     def get_command_prefixes(self) -> list[str]:
