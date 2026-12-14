@@ -7,7 +7,6 @@ Usage:
 """
 
 import logging
-import os
 from typing import Any
 
 import requests
@@ -40,9 +39,7 @@ class WeatherPlugin(Plugin):
     def get_command_prefixes(self) -> list[str]:
         return ["weather", "w"]
 
-    async def handle_command(
-        self, bot: Any, msg: dict, args: str
-    ) -> str | None:
+    async def handle_command(self, bot: Any, msg: dict[str, Any], args: str) -> str | None:
         location = args.strip() if args.strip() else self.default_location
         # Guard against absurd queries (e.g. accidentally re-geocoding a
         # previous error message) before hitting the geocoder
@@ -78,7 +75,7 @@ class WeatherPlugin(Plugin):
 
     async def _geocode(self, location: str) -> tuple[float, float]:
         """Convert location name to (lat, lon) using Nominatim."""
-        params = {
+        params: dict[str, str | int] = {
             "q": location,
             "format": "json",
             "limit": 1,
@@ -94,9 +91,7 @@ class WeatherPlugin(Plugin):
         lon = float(results[0]["lon"])
         return lat, lon
 
-    async def _get_grid(
-        self, lat: float, lon: float
-    ) -> dict[str, Any]:
+    async def _get_grid(self, lat: float, lon: float) -> dict[str, Any]:
         """Get NWS grid point from coordinates."""
         url = f"{NWS_API}/points/{lat},{lon}"
         resp = requests.get(url, timeout=10)
@@ -106,7 +101,8 @@ class WeatherPlugin(Plugin):
                 "Try a location within the United States."
             )
         resp.raise_for_status()
-        return resp.json()
+        data: dict[str, Any] = resp.json()
+        return data
 
     @staticmethod
     def _format_forecast(data: dict[str, Any], location: str) -> str:
@@ -126,8 +122,7 @@ class WeatherPlugin(Plugin):
 
             time_label = name if name else "Today"
             lines.append(
-                f"  {time_label}: {short_forecast}"
-                f"\n  {temp}\u00b0{unit}, {wind} {wind_dir}"
+                f"  {time_label}: {short_forecast}\n  {temp}\u00b0{unit}, {wind} {wind_dir}"
             )
 
         return "\n".join(lines)

@@ -1,6 +1,7 @@
 """Plugin system for HolmesBot command extensions."""
 
 from abc import ABC, abstractmethod
+from typing import Any
 
 
 class Plugin(ABC):
@@ -17,7 +18,7 @@ class Plugin(ABC):
         """
 
     @abstractmethod
-    async def handle_command(self, bot, msg: dict, args: str) -> str | None:
+    async def handle_command(self, bot: "Any", msg: dict[str, "Any"], args: str) -> str | None:
         """Handle a matched command.
 
         Args:

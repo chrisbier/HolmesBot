@@ -7,6 +7,7 @@ This is a simple bot that will be expanded as I get time.
 - OMEMO - end-to-end encrypted messaging (XEP-0384)
 - Plugin system - extensible command architecture
 - Weather - 5-day forecast via NWS API
+- Calendar - event lookup via CALDAV (Radicale)
 
 ## Environment Variables
 - XMPP_JID
@@ -19,6 +20,12 @@ This is a simple bot that will be expanded as I get time.
   - The MUC room nick to use
 - OMEMO_DATA_PATH (optional)
   - Path to JSON file storing OMEMO keys. Leave unset to disable encryption.
+- CALDAV_URL (optional)
+  - CALDAV server URL, e.g. `http://localhost:5232/calendars/`
+- CALDAV_USER (optional)
+  - CALDAV username. Required for the calendar plugin.
+- CALDAV_PASS (optional)
+  - CALDAV password. Required for the calendar plugin.
 
 ## Commands
 
@@ -39,6 +46,24 @@ weather Kansas City
 
 Default location is Gladstone, MO.
 
+### Calendar (`calendar`)
+Shows events from a CALDAV calendar.
+
+**DM:**
+```
+calendar
+calendar 3
+```
+
+**MUC (nick mention required):**
+```
+@HolmesBot calendar
+@HolmesBot calendar 7
+```
+
+`calendar` shows today's events. `calendar N` shows the next N days (max 30).
+Requires `CALDAV_URL`, `CALDAV_USER`, and `CALDAV_PASS` env vars.
+
 ## TODOs / Roadmap
 
 ### Phase 1: Core Architecture
@@ -51,7 +76,7 @@ Default location is Gladstone, MO.
 - [ ] LLM plugin (Ollama on local network, no API key)
 - [ ] HomeAssistant plugin (local network)
 - [x] Weather plugin (NWS API)
-- [ ] Calendar plugin
+- [x] Calendar plugin
 
 ### Phase 3: Hardening & UX
 - [ ] Response size handling (truncation for large output, offer to save as file)
