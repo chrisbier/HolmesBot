@@ -73,7 +73,7 @@ Requires `CALDAV_URL`, `CALDAV_USER`, and `CALDAV_PASS` env vars.
 - [x] Docker deployment
 - [x] Plugin/command architecture (no raw shell access — only pre-built command functions)
 - [x] Admin access control (whitelist of JIDs allowed to run commands)
-- [ ] Per-plugin permission restrictions by JID
+- [x] Per-plugin permission restrictions by JID
 
 ### Phase 2: Integrations
 - [ ] LLM plugin (Ollama on local network, no API key)
@@ -94,4 +94,5 @@ Requires `CALDAV_URL`, `CALDAV_USER`, and `CALDAV_PASS` env vars.
 ### Security Notes
 - All commands are indirect: the bot calls pre-built functions, never runs raw user input as shell
 - Admin JID whitelist (`ADMIN_JIDS`) controls who can invoke commands
-- Plugins can restrict which JIDs are allowed per command (planned)
+- Per-plugin `allowed_jids` attribute restricts specific plugins to specific JIDs
+- Blocked per-plugin commands get a "Not authorized." reply
