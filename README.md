@@ -164,7 +164,7 @@ examples/          Unmodified slixmpp sample code (reference only)
 - [x] Calendar plugin (CALDAV/Radicale)
 
 ### Phase 3: Hardening & UX
-- [ ] Response size handling (split long replies into multiple messages)
+- [x] Response size handling (split long replies into multiple messages)
 - [ ] Private chat commands (distinct from MUC behavior)
 - [ ] Expand unit test coverage
 
