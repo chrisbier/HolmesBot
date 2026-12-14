@@ -37,6 +37,7 @@ Read from environment variables by `holmesbot.config.Settings.from_env()`:
 - `CALDAV_URL`, `CALDAV_USER`, `CALDAV_PASS`: optional, for the calendar plugin
 - `ADMIN_JIDS`: optional, comma-separated bare JIDs allowed to run commands
 - `OLLAMA_URL`, `OLLAMA_MODEL`, `OLLAMA_SYSTEM_PROMPT`: optional, for the LLM plugin
+- `HA_URL`, `HA_TOKEN`: for the Home Assistant plugin
 - `LOG_LEVEL`: optional, default `INFO`
 
 Docker uses `.docker-envvars` (copy `.env.example`; see `docker-compose.yml`).

@@ -35,6 +35,10 @@ This is a simple bot that will be expanded as I get time.
   - Default Ollama model. Default: `llama3.1`
 - OLLAMA_SYSTEM_PROMPT (optional)
   - System prompt prepended to LLM conversations.
+- HA_URL (optional)
+  - Home Assistant base URL. Default: `http://homeassistant.local:8123`
+- HA_TOKEN (required for HA plugin)
+  - Long-lived access token for Home Assistant.
 
 ## Commands
 
@@ -90,6 +94,26 @@ chat explain quantum computing in one sentence
 Requires an Ollama server. Configure via `OLLAMA_URL`, `OLLAMA_MODEL`, and optionally
 `OLLAMA_SYSTEM_PROMPT` env vars.
 
+### Home Assistant (`ha`)
+Query entity states or call services on your Home Assistant instance.
+
+**DM:**
+```
+ha light.kitchen
+ha call light.turn_on light.kitchen
+ha call light.turn_off light.kitchen
+ha call climate.set_temperature climate.living_room
+```
+
+**MUC (nick mention required):**
+```
+@HolmesBot ha light.kitchen
+@HolmesBot ha call light.turn_on light.kitchen
+```
+
+`ha <entity_id>` shows the current state. `ha call <domain>.<service> <entity_id>`
+calls a service. Requires `HA_URL` and `HA_TOKEN` env vars.
+
 ## TODOs / Roadmap
 
 ### Phase 1: Core Architecture
@@ -100,7 +124,7 @@ Requires an Ollama server. Configure via `OLLAMA_URL`, `OLLAMA_MODEL`, and optio
 
 ### Phase 2: Integrations
 - [x] LLM plugin (Ollama on local network, no API key)
-- [ ] HomeAssistant plugin (local network)
+- [x] HomeAssistant plugin (local network)
 - [x] Weather plugin (NWS API)
 - [x] Calendar plugin
 
