@@ -38,12 +38,14 @@ class HolmesBot(slixmpp.ClientXMPP):
         room: str,
         nick: str,
         omemo_data_path: str | None = None,
+        admin_jids: frozenset[str] | None = None,
     ) -> None:
         slixmpp.ClientXMPP.__init__(self, jid, password)
 
         self.room = room
         self.nick = nick
         self._omemo_data_path = omemo_data_path
+        self._admin_jids = admin_jids  # None = no restriction
         self._plugins: list[Any] = []
 
         self._register_plugins()
@@ -270,6 +272,14 @@ class HolmesBot(slixmpp.ClientXMPP):
 
         Returns True if a plugin handled the message.
         """
+        # Admin access control: only whitelisted JIDs can run commands.
+        # If no whitelist is configured, allow everyone.
+        if self._admin_jids:
+            sender_bare = msg["from"].bare.lower()
+            if sender_bare not in self._admin_jids:
+                log.warning("Command rejected: %s not in ADMIN_JIDS", sender_bare)
+                return False
+
         body = msg["body"]
         # For MUC, try to strip nick mention first
         if msg["type"] == "groupchat":
@@ -322,9 +332,24 @@ if __name__ == "__main__":
         omemo_path = Path(omemo_data_path)
         omemo_path.parent.mkdir(parents=True, exist_ok=True)
 
+    # Parse admin JID whitelist (comma-separated bare JIDs)
+    admin_jids_raw = os.environ.get("ADMIN_JIDS", "")
+    admin_jids = (
+        frozenset(jid.strip().lower() for jid in admin_jids_raw.split(",") if jid.strip()) or None
+    )
+    if admin_jids:
+        logging.info("Admin JID whitelist active: %s", ", ".join(sorted(admin_jids)))
+
     logging.basicConfig(level=logging.DEBUG, format="%(levelname)-8s %(message)s")
 
-    xmpp = HolmesBot(jid, password, room, nick, omemo_data_path=omemo_data_path)
+    xmpp = HolmesBot(
+        jid,
+        password,
+        room,
+        nick,
+        omemo_data_path=omemo_data_path,
+        admin_jids=admin_jids,
+    )
     xmpp.register_plugin("xep_0030")  # Service Discovery
     xmpp.register_plugin("xep_0045")  # Multi-User Chat
     xmpp.register_plugin("xep_0199")  # XMPP Ping

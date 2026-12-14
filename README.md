@@ -26,6 +26,9 @@ This is a simple bot that will be expanded as I get time.
   - CALDAV username. Required for the calendar plugin.
 - CALDAV_PASS (optional)
   - CALDAV password. Required for the calendar plugin.
+- ADMIN_JIDS (optional)
+  - Comma-separated list of bare JIDs allowed to run commands.
+    If unset, all JIDs are allowed. Example: `cymor@cymor.snikket.chat,other@example.com`
 
 ## Commands
 
@@ -69,7 +72,7 @@ Requires `CALDAV_URL`, `CALDAV_USER`, and `CALDAV_PASS` env vars.
 ### Phase 1: Core Architecture
 - [x] Docker deployment
 - [x] Plugin/command architecture (no raw shell access — only pre-built command functions)
-- [ ] Admin access control (whitelist of JIDs allowed to run commands)
+- [x] Admin access control (whitelist of JIDs allowed to run commands)
 - [ ] Per-plugin permission restrictions by JID
 
 ### Phase 2: Integrations
@@ -90,5 +93,5 @@ Requires `CALDAV_URL`, `CALDAV_USER`, and `CALDAV_PASS` env vars.
 
 ### Security Notes
 - All commands are indirect: the bot calls pre-built functions, never runs raw user input as shell
-- Admin JID whitelist controls who can invoke commands
-- Plugins can restrict which JIDs are allowed per command
+- Admin JID whitelist (`ADMIN_JIDS`) controls who can invoke commands
+- Plugins can restrict which JIDs are allowed per command (planned)
