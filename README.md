@@ -15,6 +15,7 @@ through a plugin architecture. Supports OMEMO end-to-end encryption.
 | Admin access control | `ADMIN_JIDS` whitelist restricts who can run commands |
 | Per-plugin permissions | `allowed_jids` on each plugin for fine-grained access |
 | MUC history filter | Ignores XEP-0203 delayed-delivery history on join |
+| Forgejo integration | Query PRs and CI runs from the Forgejo/Gitea instance |
 
 ## Commands / Plugins
 
@@ -24,6 +25,7 @@ through a plugin architecture. Supports OMEMO end-to-end encryption.
 | `calendar` | Calendar | CALDAV events. `calendar` = today, `calendar N` = next N days |
 | `chat` | LLM (Ollama) | Send a prompt to a local LLM. `chat <question>` |
 | `ha` | Home Assistant | Query state or call services. `ha <entity>` or `ha call <domain>.<service> <entity>`. **DM only.** |
+| `forgejo`, `gj` | Forgejo | Query PRs and CI runs. `forgejo prs`, `forgejo pr <n>`, `forgejo ci`, `forgejo ci <id>` |
 
 All commands work in DM directly. In MUC, prefix with a nick mention:
 `@HolmesBot <command>`.
@@ -118,6 +120,9 @@ All configuration is via environment variables:
 | `OLLAMA_SYSTEM_PROMPT` | No | System prompt for LLM conversations |
 | `HA_URL` | No | Home Assistant URL. Default: `http://homeassistant.local:8123` |
 | `HA_TOKEN` | No | Home Assistant long-lived access token |
+| `FORGEJO_URL` | No | Forgejo instance URL. Default: `http://192.168.0.81:3000` |
+| `FORGEJO_TOKEN` | No | Forgejo API token (required for forgejo commands) |
+| `FORGEJO_REPO` | No | Repo to query. Default: `chris.bier/HolmesBot` |
 | `LOG_LEVEL` | No | Logging level. Default: `INFO` |
 
 ## Adding a Plugin
@@ -169,7 +174,7 @@ examples/          Unmodified slixmpp sample code (reference only)
 - [x] Expand unit test coverage (127 tests across all plugins + dispatch)
 
 ### Phase 4: Automation
-- [ ] Forgejo-runner integration for CI/CD bot commands
+- [x] Forgejo plugin (PR queries, CI status via Forgejo API)
 - [ ] Scheduled tasks / cron
 
 ## Security Notes
