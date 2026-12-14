@@ -124,7 +124,5 @@ plugins should still handle expected errors.
 
 ## Known gaps
 
-- MUC history replayed on join is treated as new messages (it should be
-  ignored — check for a `<delay>` element per XEP-0203).
 - `holmesbot.py` event handlers have little test coverage.
 - Not yet implemented: LLM and Home Assistant plugins.
