@@ -24,10 +24,14 @@ class HomeAssistantPlugin(Plugin):
         ha call light.turn_off light.kitchen
         ha call climate.set_temperature climate.living_room
 
+    DM-only: this plugin cannot be used from MUC (group chat).
+
     Configuration (environment variables):
         HA_URL: Home Assistant base URL (default: http://homeassistant.local:8123)
         HA_TOKEN: Long-lived access token (required for this plugin to work)
     """
+
+    dm_only = True
 
     def __init__(
         self,

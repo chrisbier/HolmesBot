@@ -352,6 +352,19 @@ class HolmesBot(slixmpp.ClientXMPP):
                 if body.lower().startswith(p) and (len(body) == len(p) or body[len(p)] in " \t\n"):
                     args = body[len(prefix) :].strip()
 
+                    # DM-only plugin check: reject in MUC
+                    if plugin.dm_only and msg["type"] == "groupchat":
+                        log.info(
+                            "Plugin '%s' is DM-only; rejected in MUC",
+                            plugin.__class__.__name__,
+                        )
+                        await self.send_reply(
+                            JID(msg["from"].bare),
+                            msg["type"],
+                            "This command can only be used in private chat.",
+                        )
+                        return True
+
                     # Per-plugin access control
                     if plugin.allowed_jids:
                         sender_bare = msg["from"].bare.lower()
