@@ -25,6 +25,7 @@ import holmesbot.omemo  # noqa: F401, E402
 
 # Load command plugins
 from holmesbot.plugins.calendar import CalendarPlugin  # noqa: E402
+from holmesbot.plugins.homeassistant import HomeAssistantPlugin  # noqa: E402
 from holmesbot.plugins.llm import LLMPlugin  # noqa: E402
 from holmesbot.plugins.weather import WeatherPlugin  # noqa: E402
 
@@ -257,6 +258,7 @@ class HolmesBot(slixmpp.ClientXMPP):
         self._plugins.append(WeatherPlugin())
         self._plugins.append(CalendarPlugin())
         self._plugins.append(LLMPlugin())
+        self._plugins.append(HomeAssistantPlugin())
 
     @staticmethod
     def _strip_nick(body: str, nick: str) -> str | None:
