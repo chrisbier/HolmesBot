@@ -1,21 +1,11 @@
-import asyncio
 import json
 import logging
-import sys
-from argparse import ArgumentParser
-from getpass import getpass
 from pathlib import Path
-from typing import Any, Dict, FrozenSet, Literal, NamedTuple, Optional, Set, Union
+from typing import Any
 
 from omemo.storage import Just, Maybe, Nothing, Storage
 from omemo.types import DeviceInformation, JSONType
-from slixmpp.clientxmpp import ClientXMPP
-from slixmpp.jid import JID  # pylint: disable=no-name-in-module
-from slixmpp.plugins import register_plugin  # type: ignore[attr-defined]
-from slixmpp.plugins.xep_0045 import XEP_0045  # type: ignore[attr-defined]
-from slixmpp.stanza import Message
-from slixmpp.xmlstream.handler import CoroutineCallback
-from slixmpp.xmlstream.matcher import MatchXPath
+from slixmpp.plugins import register_plugin
 from slixmpp_omemo import XEP_0384, TrustLevel
 
 log = logging.getLogger(__name__)
@@ -30,7 +20,7 @@ class StorageImpl(Storage):
         super().__init__()
 
         self.__json_file_path = json_file_path
-        self.__data: Dict[str, JSONType] = {}
+        self.__data: dict[str, JSONType] = {}
         try:
             with open(self.__json_file_path, encoding="utf8") as f:
                 self.__data = json.load(f)
@@ -91,23 +81,24 @@ class XEP_0384Impl(XEP_0384):  # pylint: disable=invalid-name
         return True
 
     async def _devices_blindly_trusted(
-        self, blindly_trusted: FrozenSet[DeviceInformation], identifier: Optional[str]
+        self, blindly_trusted: frozenset[DeviceInformation], identifier: str | None
     ) -> None:
         log.info(f"[{identifier}] Devices trusted blindly: {blindly_trusted}")
 
     async def _prompt_manual_trust(
-        self, manually_trusted: FrozenSet[DeviceInformation], identifier: Optional[str]
+        self, manually_trusted: frozenset[DeviceInformation], identifier: str | None
     ) -> None:
-        # Since BTBV is enabled and we don't do any manual trust adjustments in the example, this method
-        # should never be called. All devices should be automatically trusted blindly by BTBV.
+        # Since BTBV is enabled and we don't do any manual trust adjustments
+        # in the example, this method should never be called. All devices
+        # should be automatically trusted blindly by BTBV.
 
-        # To show how a full implementation could look like, the following code will prompt for a trust
-        # decision using `input`:
+        # To show how a full implementation could look like, the following
+        # code will prompt for a trust decision using `input`:
         session_mananger = await self.get_session_manager()
 
         for device in manually_trusted:
             while True:
-                answer = input(
+                answer = input(  # noqa: ASYNC250
                     f"[{identifier}] Trust the following device? (yes/no) {device}"
                 )
                 if answer in {"yes", "no"}:

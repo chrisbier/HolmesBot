@@ -1,12 +1,9 @@
 import asyncio
-import json
 import logging
 import os
 import sys
-from argparse import ArgumentParser
-from getpass import getpass
 from pathlib import Path
-from typing import Any, Dict, FrozenSet, Literal, NamedTuple, Optional, Set, Union
+from typing import Any, Literal
 
 # from slixmpp.clientxmpp import ClientXMPP
 # from slixmpp.jid import JID  # pylint: disable=no-name-in-module
@@ -24,22 +21,29 @@ from slixmpp.jid import JID  # pylint: disable=no-name-in-module
 OMEMO_LEGACY_NS = "eu.siacs.conversations.axolotl"
 
 # OMEMO plugin must be imported before session_start so XEP_0384Impl is registered
-import holmesbot.omemo  # noqa: F401
+import holmesbot.omemo  # noqa: F401, E402
 
 # Load command plugins
-from holmesbot.plugins.weather import WeatherPlugin  # noqa: F401
+from holmesbot.plugins.weather import WeatherPlugin  # noqa: E402
 
 log = logging.getLogger(__name__)
 
 
 class HolmesBot(slixmpp.ClientXMPP):
-    def __init__(self, jid, password, room, nick, omemo_data_path=None):
+    def __init__(
+        self,
+        jid: str,
+        password: str,
+        room: str,
+        nick: str,
+        omemo_data_path: str | None = None,
+    ) -> None:
         slixmpp.ClientXMPP.__init__(self, jid, password)
 
         self.room = room
         self.nick = nick
         self._omemo_data_path = omemo_data_path
-        self._plugins: list = []
+        self._plugins: list[Any] = []
 
         self._register_plugins()
 
@@ -55,7 +59,7 @@ class HolmesBot(slixmpp.ClientXMPP):
         # any presences you send yourself. To limit event handling
         # to a single room, use the events muc::room@server::presence,
         # muc::room@server::got_online, or muc::room@server::got_offline.
-        self.add_event_handler("muc::%s::got_online" % self.room, self.muc_online)
+        self.add_event_handler(f"muc::{self.room}::got_online", self.muc_online)
 
         # Here's how to access plugins once you've registered them:
         # self['xep_0030'].add_feature('echo_demo')
@@ -65,7 +69,7 @@ class HolmesBot(slixmpp.ClientXMPP):
         # import ssl
         # self.ssl_version = ssl.PROTOCOL_SSLv3
 
-    def session_start(self, event):
+    def session_start(self, event: Any) -> None:
         self.send_presence()
         self.get_roster()
 
@@ -82,7 +86,7 @@ class HolmesBot(slixmpp.ClientXMPP):
         #     logging.error('Server is taking too long to respond')
         #     self.disconnect()
         self.plugin["xep_0045"].join_muc(
-            self.room,
+            JID(self.room),
             self.nick,
             # If a room password is needed, use:
             # password=the_room_password,
@@ -98,7 +102,9 @@ class HolmesBot(slixmpp.ClientXMPP):
                 module=sys.modules["holmesbot.omemo"],
             )  # OMEMO
 
-    async def send_reply(self, mto: JID, mtype: Literal["chat", "normal", "groupchat"], body: str) -> None:
+    async def send_reply(
+        self, mto: JID, mtype: Literal["chat", "normal", "groupchat"], body: str
+    ) -> None:
         """Send a reply, OMEMO-encrypted when possible, plaintext otherwise.
 
         For groupchat (MUC) messages the reply is encrypted for every occupant
@@ -112,11 +118,11 @@ class HolmesBot(slixmpp.ClientXMPP):
                 reply["body"] = body
                 reply.set_from(self.boundjid)
 
-                encrypt_for: Set[JID] = {mto}
+                encrypt_for: set[JID] = {mto}
                 if mtype == "groupchat":
                     xep_0045 = self.get("xep_0045")
                     if xep_0045 is not None:
-                        occupants: Set[JID] = set()
+                        occupants: set[JID] = set()
                         for nick in xep_0045.get_roster(mto):
                             real = xep_0045.get_jid_property(mto, nick, "jid")
                             if real:
@@ -127,7 +133,8 @@ class HolmesBot(slixmpp.ClientXMPP):
                 encrypted, errors = await xep_0384.encrypt_message(reply, encrypt_for)
                 if encrypted is None:
                     log.warning("OMEMO produced nothing to send; falling back to plaintext")
-                    return self.send_message(mto=mto, mbody=body, mtype=mtype)
+                    self.send_message(mto=mto, mbody=body, mtype=mtype)
+                    return
                 if errors:
                     log.info(f"OMEMO encryption warnings: {errors}")
                 # Only send as encrypted if an OMEMO payload was actually
@@ -136,9 +143,7 @@ class HolmesBot(slixmpp.ClientXMPP):
                     xep_0380 = self.get("xep_0380")
                     if xep_0380 is not None:
                         encrypted["eme"]["namespace"] = OMEMO_LEGACY_NS
-                        encrypted["eme"]["name"] = xep_0380.mechanisms.get(
-                            OMEMO_LEGACY_NS, "OMEMO"
-                        )
+                        encrypted["eme"]["name"] = xep_0380.mechanisms.get(OMEMO_LEGACY_NS, "OMEMO")
                     log.info(f"Sending OMEMO-encrypted {mtype} message to {mto}")
                     encrypted.send()
                     return
@@ -147,7 +152,7 @@ class HolmesBot(slixmpp.ClientXMPP):
                 log.exception("OMEMO encryption failed; falling back to plaintext")
         self.send_message(mto=mto, mbody=body, mtype=mtype)
 
-    async def message(self, msg):
+    async def message(self, msg: Any) -> None:
         """Handle all incoming messages, decrypting OMEMO if needed."""
         xep_0384 = self.get("xep_0384")
 
@@ -180,7 +185,7 @@ class HolmesBot(slixmpp.ClientXMPP):
             handled = await self._dispatch_plugins(msg)
             if not handled:
                 await self.send_reply(
-                    JID(msg["from"].bare), "chat", "Thanks for sending\n%(body)s" % msg
+                    JID(msg["from"].bare), "chat", f"Thanks for sending\n{msg['body']}"
                 )
 
         elif msg["type"] == "groupchat":
@@ -194,7 +199,7 @@ class HolmesBot(slixmpp.ClientXMPP):
             if self.nick in msg["body"]:
                 await self.muc_message(msg)
 
-    async def muc_message(self, msg):
+    async def muc_message(self, msg: Any) -> None:
         """
         Process incoming message stanzas from a chat room and respond to
         nick mentions.
@@ -210,10 +215,10 @@ class HolmesBot(slixmpp.ClientXMPP):
             await self.send_reply(
                 JID(msg["from"].bare),
                 "groupchat",
-                "I heard that, %s." % msg["mucnick"],
+                f"I heard that, {msg['mucnick']}.",
             )
 
-    def muc_online(self, presence):
+    def muc_online(self, presence: Any) -> None:
         """
         Process a presence stanza from a chat room. In this case,
         presences from users that have just come online are
@@ -230,8 +235,7 @@ class HolmesBot(slixmpp.ClientXMPP):
                 self.send_reply(
                     JID(presence["from"].bare),
                     "groupchat",
-                    "Hello, %s %s"
-                    % (presence["muc"]["role"], presence["muc"]["nick"]),
+                    f"Hello, {presence['muc']['role']} {presence['muc']['nick']}",
                 )
             )
 
@@ -250,7 +254,7 @@ class HolmesBot(slixmpp.ClientXMPP):
             return body[len(prefix) :].strip()
         return None
 
-    async def _dispatch_plugins(self, msg: dict) -> bool:
+    async def _dispatch_plugins(self, msg: dict[str, Any]) -> bool:
         """Try to match message body against registered plugins.
 
         Returns True if a plugin handled the message.
@@ -267,9 +271,7 @@ class HolmesBot(slixmpp.ClientXMPP):
                 p = prefix.lower()
                 # Require a word boundary after the prefix so that e.g. "w"
                 # only matches "w <args>" or "w" alone, not "weather" or "what"
-                if body.lower().startswith(p) and (
-                    len(body) == len(p) or body[len(p)] in " \t\n"
-                ):
+                if body.lower().startswith(p) and (len(body) == len(p) or body[len(p)] in " \t\n"):
                     args = body[len(prefix) :].strip()
                     log.info(
                         "Plugin '%s' matched command '%s' with args '%s'",
@@ -283,9 +285,7 @@ class HolmesBot(slixmpp.ClientXMPP):
                         log.exception("Plugin %s raised exception", plugin.__class__.__name__)
                         result = "The plugin encountered an error."
                     if result:
-                        await self.send_reply(
-                            JID(msg["from"].bare), msg["type"], result
-                        )
+                        await self.send_reply(JID(msg["from"].bare), msg["type"], result)
                     return True
         return False
 
