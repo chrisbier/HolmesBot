@@ -61,6 +61,9 @@ class TestMucHistoryFilter:
         bot._omemo_data_path = None
         bot._plugins = []
         bot._rate_limits = {}
+        from holmesbot.stats import StatsStore
+
+        bot._stats_store = StatsStore(path="/dev/null")
         bot.get = MagicMock(return_value=None)
         bot.send_reply = AsyncMock()
         bot._dispatch_plugins = AsyncMock(return_value=False)
