@@ -28,6 +28,7 @@ through a plugin architecture. Supports OMEMO end-to-end encryption.
 | `ha` | Home Assistant | Query state or call services. `ha <entity>` or `ha call <domain>.<service> <entity>`. **DM only.** |
 | `forgejo`, `gj` | Forgejo | Query PRs and CI runs. `forgejo prs`, `forgejo pr <n>`, `forgejo ci`, `forgejo ci <id>` |
 | `remind`, `reminders` | Reminders | Set/list/clear reminders. `remind 5m stuff`, `reminders`, `reminders clear` |
+| `help`, `?` | Help | List all commands or show usage for one. `help`, `help <command>` |
 
 All commands work in DM directly. In MUC, prefix with a nick mention:
 `@HolmesBot <command>`.
@@ -179,6 +180,25 @@ examples/          Unmodified slixmpp sample code (reference only)
 ### Phase 4: Automation
 - [x] Forgejo plugin (PR queries, CI status via Forgejo API)
 - [x] Scheduled tasks / cron (reminders with persistent storage)
+
+### Phase 5: UX & Operations
+- [x] Help command (`help`, `help <command>`)
+- [ ] Docker HEALTHCHECK (liveness probe)
+- [ ] Rate limiting (per-user cooldown)
+- [ ] Command usage stats (`stats`)
+- [ ] Bot status command (`ping`, `status` — uptime, plugins, memory)
+- [ ] Multi-turn LLM conversations (per-user context)
+- [ ] Web search plugin (`search <query>`, DuckDuckGo/SearXNG)
+- [ ] ntfy notification integration (`notify <message>`)
+- [ ] MUC moderation commands (ban, kick, topic)
+- [ ] Structured logging (JSON output)
+- [ ] Forgejo Actions CI (run check.sh on PRs)
+- [ ] Typing indicators (XEP-0085)
+- [ ] Media support (send/receive images, files)
+- [ ] RSS/news monitoring
+- [ ] Local network checks (ping, service status)
+- [ ] Plugin hot-reload
+- [ ] Config file (YAML/TOML alongside env vars)
 
 ## Security Notes
 

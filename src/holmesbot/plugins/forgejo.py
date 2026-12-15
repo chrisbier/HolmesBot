@@ -32,6 +32,8 @@ class ForgejoPlugin(Plugin):
             Show details for a specific CI run.
     """
 
+    description = "Forgejo PR and CI queries"
+
     def __init__(self, url: str | None = None, token: str | None = None, repo: str | None = None):
         self._url = (url or os.environ.get("FORGEJO_URL", DEFAULT_URL)).rstrip("/")
         self._token = token or os.environ.get("FORGEJO_TOKEN", "")
