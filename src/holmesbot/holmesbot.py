@@ -30,6 +30,7 @@ from holmesbot.plugins.help import HelpPlugin  # noqa: E402
 from holmesbot.plugins.homeassistant import HomeAssistantPlugin  # noqa: E402
 from holmesbot.plugins.llm import LLMPlugin  # noqa: E402
 from holmesbot.plugins.remind import RemindPlugin  # noqa: E402
+from holmesbot.plugins.status import StatusPlugin  # noqa: E402
 from holmesbot.plugins.weather import WeatherPlugin  # noqa: E402
 from holmesbot.reminders import ReminderStore, run_reminder_checker  # noqa: E402
 
@@ -288,6 +289,7 @@ class HolmesBot(slixmpp.ClientXMPP):
         self._reminder_store = ReminderStore()
         self._plugins.append(RemindPlugin(store=self._reminder_store))
         self._plugins.append(HelpPlugin())
+        self._plugins.append(StatusPlugin())
 
     @staticmethod
     def _strip_nick(body: str, nick: str) -> str | None:

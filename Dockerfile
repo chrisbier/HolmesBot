@@ -25,5 +25,9 @@ USER app
 # Create a volume for OMEMO key persistence (directory)
 VOLUME /app/omemo_keys
 
+# Healthcheck: verify the bot's heartbeat file is fresh (< 2 min)
+HEALTHCHECK --interval=60s --timeout=5s --start-period=30s --retries=3 \
+    CMD python3 -c "import time, pathlib; t=pathlib.Path('/app/heartbeat'); exit(0 if t.exists() and time.time()-float(t.read_text().strip())<120 else 1)"
+
 # Default command
 CMD ["python3", "-m", "holmesbot.holmesbot"]
