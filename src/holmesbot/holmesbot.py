@@ -30,6 +30,7 @@ from holmesbot.plugins.help import HelpPlugin  # noqa: E402
 from holmesbot.plugins.homeassistant import HomeAssistantPlugin  # noqa: E402
 from holmesbot.plugins.llm import LLMPlugin  # noqa: E402
 from holmesbot.plugins.remind import RemindPlugin  # noqa: E402
+from holmesbot.plugins.search import SearchPlugin  # noqa: E402
 from holmesbot.plugins.stats import StatsPlugin  # noqa: E402
 from holmesbot.plugins.status import StatusPlugin  # noqa: E402
 from holmesbot.plugins.weather import WeatherPlugin  # noqa: E402
@@ -293,6 +294,7 @@ class HolmesBot(slixmpp.ClientXMPP):
         self._plugins.append(RemindPlugin(store=self._reminder_store))
         self._plugins.append(HelpPlugin())
         self._plugins.append(StatusPlugin())
+        self._plugins.append(SearchPlugin())
         self._stats_store = StatsStore()
         self._plugins.append(StatsPlugin(store=self._stats_store))
 
