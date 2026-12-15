@@ -32,6 +32,7 @@ through a plugin architecture. Supports OMEMO end-to-end encryption.
 | `ping`, `status` | Status | Bot health: `ping` = liveness, `status` = uptime, plugins, memory |
 | `stats` | Stats | Command usage counts (top 10) |
 | `search`, `s` | Search | Web search via DuckDuckGo. `search <query>` or `search 3 <query>` |
+| `notify` | ntfy | Push notification to your phone. `notify <message>` |
 
 All commands work in DM directly. In MUC, prefix with a nick mention:
 `@HolmesBot <command>`.
@@ -137,6 +138,10 @@ All configuration is via environment variables:
 | `RATE_LIMIT_WINDOW` | No | Rate limit window in seconds. Default: `10` |
 | `STATS_FILE` | No | Path to command stats JSON file. Default: `stats.json` |
 | `SEARXNG_URL` | No | SearXNG instance URL (uses DuckDuckGo if not set) |
+| `NTFY_URL` | No | ntfy server URL. Default: `https://ntfy.sh` |
+| `NTFY_TOPIC` | No | ntfy topic name (required for notify) |
+| `NTFY_AUTH` | No | ntfy auth token for private topics |
+| `NTFY_PRIORITY` | No | Notification priority 1-5. Default: `3` |
 | `LOG_LEVEL` | No | Logging level. Default: `INFO` |
 
 ## Adding a Plugin
@@ -199,7 +204,7 @@ examples/          Unmodified slixmpp sample code (reference only)
 - [x] Bot status command (`ping`, `status` — uptime, plugins, memory)
 - [x] Multi-turn LLM conversations (per-user context)
 - [x] Web search plugin (`search <query>`, DuckDuckGo/SearXNG)
-- [ ] ntfy notification integration (`notify <message>`)
+- [x] ntfy notification integration (`notify <message>`)
 - [ ] MUC moderation commands (ban, kick, topic)
 - [ ] Structured logging (JSON output)
 - [ ] Forgejo Actions CI (run check.sh on PRs)
