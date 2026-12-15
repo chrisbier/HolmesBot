@@ -143,6 +143,7 @@ All configuration is via environment variables:
 | `NTFY_AUTH` | No | ntfy auth token for private topics |
 | `NTFY_PRIORITY` | No | Notification priority 1-5. Default: `3` |
 | `LOG_LEVEL` | No | Logging level. Default: `INFO` |
+| `LOG_FORMAT` | No | Log format: `text` or `json`. Default: `text` |
 
 ## Adding a Plugin
 
@@ -206,7 +207,7 @@ examples/          Unmodified slixmpp sample code (reference only)
 - [x] Web search plugin (`search <query>`, DuckDuckGo/SearXNG)
 - [x] ntfy notification integration (`notify <message>`)
 - [ ] MUC moderation commands (ban, kick, topic)
-- [ ] Structured logging (JSON output)
+- [x] Structured logging (JSON output via `LOG_FORMAT=json`)
 - [ ] Forgejo Actions CI (run check.sh on PRs)
 - [ ] Typing indicators (XEP-0085)
 - [ ] Media support (send/receive images, files)
