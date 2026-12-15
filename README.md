@@ -123,6 +123,8 @@ All configuration is via environment variables:
 | `OLLAMA_URL` | No | Ollama server URL. Default: `http://localhost:11434` |
 | `OLLAMA_MODEL` | No | Default LLM model. Default: `llama3.1` |
 | `OLLAMA_SYSTEM_PROMPT` | No | System prompt for LLM conversations |
+| `OLLAMA_MAX_MESSAGES` | No | Max conversation history messages. Default: `10` |
+| `OLLAMA_IDLE_TIMEOUT` | No | Seconds before conversation auto-resets. Default: `1800` |
 | `HA_URL` | No | Home Assistant URL. Default: `http://homeassistant.local:8123` |
 | `HA_TOKEN` | No | Home Assistant long-lived access token |
 | `FORGEJO_URL` | No | Forgejo instance URL. Default: `http://192.168.0.81:3000` |
@@ -193,7 +195,7 @@ examples/          Unmodified slixmpp sample code (reference only)
 - [x] Rate limiting (per-user cooldown)
 - [x] Command usage stats (`stats`)
 - [x] Bot status command (`ping`, `status` — uptime, plugins, memory)
-- [ ] Multi-turn LLM conversations (per-user context)
+- [x] Multi-turn LLM conversations (per-user context)
 - [ ] Web search plugin (`search <query>`, DuckDuckGo/SearXNG)
 - [ ] ntfy notification integration (`notify <message>`)
 - [ ] MUC moderation commands (ban, kick, topic)
