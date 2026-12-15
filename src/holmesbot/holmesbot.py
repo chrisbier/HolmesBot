@@ -29,6 +29,7 @@ from holmesbot.plugins.forgejo import ForgejoPlugin  # noqa: E402
 from holmesbot.plugins.help import HelpPlugin  # noqa: E402
 from holmesbot.plugins.homeassistant import HomeAssistantPlugin  # noqa: E402
 from holmesbot.plugins.llm import LLMPlugin  # noqa: E402
+from holmesbot.plugins.mucmod import MucModerationPlugin  # noqa: E402
 from holmesbot.plugins.ntfy import NtfyPlugin  # noqa: E402
 from holmesbot.plugins.remind import RemindPlugin  # noqa: E402
 from holmesbot.plugins.search import SearchPlugin  # noqa: E402
@@ -297,6 +298,7 @@ class HolmesBot(slixmpp.ClientXMPP):
         self._plugins.append(StatusPlugin())
         self._plugins.append(SearchPlugin())
         self._plugins.append(NtfyPlugin())
+        self._plugins.append(MucModerationPlugin())
         self._stats_store = StatsStore()
         self._plugins.append(StatsPlugin(store=self._stats_store))
 

@@ -33,6 +33,9 @@ through a plugin architecture. Supports OMEMO end-to-end encryption.
 | `stats` | Stats | Command usage counts (top 10) |
 | `search`, `s` | Search | Web search via DuckDuckGo. `search <query>` or `search 3 <query>` |
 | `notify` | ntfy | Push notification to your phone. `notify <message>` |
+| `kick` | MUC Mod | Kick a user from the room. `kick <nick> [reason]` |
+| `ban` | MUC Mod | Ban a user from the room. `ban <nick> [reason]` |
+| `topic` | MUC Mod | Set the room topic. `topic <text>` |
 
 All commands work in DM directly. In MUC, prefix with a nick mention:
 `@HolmesBot <command>`.
@@ -206,7 +209,7 @@ examples/          Unmodified slixmpp sample code (reference only)
 - [x] Multi-turn LLM conversations (per-user context)
 - [x] Web search plugin (`search <query>`, DuckDuckGo/SearXNG)
 - [x] ntfy notification integration (`notify <message>`)
-- [ ] MUC moderation commands (ban, kick, topic)
+- [x] MUC moderation commands (kick, ban, topic)
 - [x] Structured logging (JSON output via `LOG_FORMAT=json`)
 - [x] Forgejo Actions CI (run check.sh on PRs)
 - [ ] Typing indicators (XEP-0085)
