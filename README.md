@@ -30,6 +30,7 @@ through a plugin architecture. Supports OMEMO end-to-end encryption.
 | `remind`, `reminders` | Reminders | Set/list/clear reminders. `remind 5m stuff`, `reminders`, `reminders clear` |
 | `help`, `?` | Help | List all commands or show usage for one. `help`, `help <command>` |
 | `ping`, `status` | Status | Bot health: `ping` = liveness, `status` = uptime, plugins, memory |
+| `stats` | Stats | Command usage counts (top 10) |
 
 All commands work in DM directly. In MUC, prefix with a nick mention:
 `@HolmesBot <command>`.
@@ -131,6 +132,7 @@ All configuration is via environment variables:
 | `HEARTBEAT_FILE` | No | Path to heartbeat file for Docker HEALTHCHECK. Default: `heartbeat` |
 | `RATE_LIMIT_MAX` | No | Max commands per user per window. Default: `5` |
 | `RATE_LIMIT_WINDOW` | No | Rate limit window in seconds. Default: `10` |
+| `STATS_FILE` | No | Path to command stats JSON file. Default: `stats.json` |
 | `LOG_LEVEL` | No | Logging level. Default: `INFO` |
 
 ## Adding a Plugin
@@ -189,7 +191,7 @@ examples/          Unmodified slixmpp sample code (reference only)
 - [x] Help command (`help`, `help <command>`)
 - [x] Docker HEALTHCHECK (liveness probe)
 - [x] Rate limiting (per-user cooldown)
-- [ ] Command usage stats (`stats`)
+- [x] Command usage stats (`stats`)
 - [x] Bot status command (`ping`, `status` — uptime, plugins, memory)
 - [ ] Multi-turn LLM conversations (per-user context)
 - [ ] Web search plugin (`search <query>`, DuckDuckGo/SearXNG)
