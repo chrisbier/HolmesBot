@@ -25,6 +25,7 @@ def _make_bot(admin_jids: frozenset[str] | None):
     bot._omemo_data_path = None
     bot._admin_jids = admin_jids
     bot._plugins = []
+    bot._rate_limits = {}
     bot.send_reply = AsyncMock()
     # Bind the real _dispatch_plugins method
     bot._dispatch_plugins = HolmesBot._dispatch_plugins.__get__(bot, HolmesBot)

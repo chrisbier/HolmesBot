@@ -54,6 +54,7 @@ class HolmesBot(slixmpp.ClientXMPP):
         self._omemo_data_path = omemo_data_path
         self._admin_jids = admin_jids  # None = no restriction
         self._plugins: list[Any] = []
+        self._rate_limits: dict[str, list[float]] = {}
 
         self._register_plugins()
 
@@ -291,6 +292,24 @@ class HolmesBot(slixmpp.ClientXMPP):
         self._plugins.append(HelpPlugin())
         self._plugins.append(StatusPlugin())
 
+    def _check_rate_limit(self, jid: str) -> bool:
+        """Check if a user is within the rate limit. Returns False if exceeded."""
+        import time as _time
+
+        max_cmds = int(os.environ.get("RATE_LIMIT_MAX", "5"))
+        window = int(os.environ.get("RATE_LIMIT_WINDOW", "10"))
+
+        now = _time.time()
+        jid_lower = jid.lower()
+        timestamps = self._rate_limits.get(jid_lower, [])
+        # Remove timestamps outside the window
+        self._rate_limits[jid_lower] = [t for t in timestamps if now - t < window]
+        if len(self._rate_limits[jid_lower]) >= max_cmds:
+            log.warning("Rate limit exceeded for %s", jid_lower)
+            return False
+        self._rate_limits[jid_lower].append(now)
+        return True
+
     @staticmethod
     def _strip_nick(body: str, nick: str) -> str | None:
         """Check if body starts with @nick and return the rest.
@@ -372,6 +391,15 @@ class HolmesBot(slixmpp.ClientXMPP):
                 # only matches "w <args>" or "w" alone, not "weather" or "what"
                 if body.lower().startswith(p) and (len(body) == len(p) or body[len(p)] in " \t\n"):
                     args = body[len(prefix) :].strip()
+
+                    # Rate limiting: per-user command cooldown
+                    if not self._check_rate_limit(msg["from"].bare):
+                        await self.send_reply(
+                            JID(msg["from"].bare),
+                            msg["type"],
+                            "Slow down. Please wait a moment between commands.",
+                        )
+                        return True
 
                     # DM-only plugin check: reject in MUC
                     if plugin.dm_only and msg["type"] == "groupchat":

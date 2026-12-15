@@ -60,6 +60,7 @@ class TestMucHistoryFilter:
         bot.nick = "TestBot"
         bot._omemo_data_path = None
         bot._plugins = []
+        bot._rate_limits = {}
         bot.get = MagicMock(return_value=None)
         bot.send_reply = AsyncMock()
         bot._dispatch_plugins = AsyncMock(return_value=False)

@@ -129,6 +129,8 @@ All configuration is via environment variables:
 | `FORGEJO_REPO` | No | Repo to query. Default: `chris.bier/HolmesBot` |
 | `REMINDERS_FILE` | No | Path to reminders JSON file. Default: `reminders.json` |
 | `HEARTBEAT_FILE` | No | Path to heartbeat file for Docker HEALTHCHECK. Default: `heartbeat` |
+| `RATE_LIMIT_MAX` | No | Max commands per user per window. Default: `5` |
+| `RATE_LIMIT_WINDOW` | No | Rate limit window in seconds. Default: `10` |
 | `LOG_LEVEL` | No | Logging level. Default: `INFO` |
 
 ## Adding a Plugin
@@ -186,7 +188,7 @@ examples/          Unmodified slixmpp sample code (reference only)
 ### Phase 5: UX & Operations
 - [x] Help command (`help`, `help <command>`)
 - [x] Docker HEALTHCHECK (liveness probe)
-- [ ] Rate limiting (per-user cooldown)
+- [x] Rate limiting (per-user cooldown)
 - [ ] Command usage stats (`stats`)
 - [x] Bot status command (`ping`, `status` — uptime, plugins, memory)
 - [ ] Multi-turn LLM conversations (per-user context)
