@@ -9,6 +9,7 @@ import json
 import logging
 import os
 import re
+import time
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -19,6 +20,7 @@ log = logging.getLogger(__name__)
 
 DEFAULT_FILE = os.environ.get("REMINDERS_FILE", "reminders.json")
 CHECK_INTERVAL = 30  # seconds between due-checks
+HEARTBEAT_FILE = os.environ.get("HEARTBEAT_FILE", "heartbeat")
 
 
 @dataclass
@@ -207,8 +209,13 @@ async def run_reminder_checker(
         due_rems = store.due()
         for rem in due_rems:
             try:
-                await send_fn(rem.jid, f"⏰ Reminder: {rem.message}")
+                await send_fn(rem.jid, f"\u23f0 Reminder: {rem.message}")
                 log.info("Sent reminder %s to %s", rem.id, rem.jid)
             except Exception:
                 log.exception("Failed to send reminder %s", rem.id)
+        # Write heartbeat file (used by Docker HEALTHCHECK)
+        try:
+            await asyncio.to_thread(Path(HEARTBEAT_FILE).write_text, str(time.time()))
+        except OSError:
+            pass
         await asyncio.sleep(CHECK_INTERVAL)

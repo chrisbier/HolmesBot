@@ -29,6 +29,7 @@ through a plugin architecture. Supports OMEMO end-to-end encryption.
 | `forgejo`, `gj` | Forgejo | Query PRs and CI runs. `forgejo prs`, `forgejo pr <n>`, `forgejo ci`, `forgejo ci <id>` |
 | `remind`, `reminders` | Reminders | Set/list/clear reminders. `remind 5m stuff`, `reminders`, `reminders clear` |
 | `help`, `?` | Help | List all commands or show usage for one. `help`, `help <command>` |
+| `ping`, `status` | Status | Bot health: `ping` = liveness, `status` = uptime, plugins, memory |
 
 All commands work in DM directly. In MUC, prefix with a nick mention:
 `@HolmesBot <command>`.
@@ -127,6 +128,7 @@ All configuration is via environment variables:
 | `FORGEJO_TOKEN` | No | Forgejo API token (required for forgejo commands) |
 | `FORGEJO_REPO` | No | Repo to query. Default: `chris.bier/HolmesBot` |
 | `REMINDERS_FILE` | No | Path to reminders JSON file. Default: `reminders.json` |
+| `HEARTBEAT_FILE` | No | Path to heartbeat file for Docker HEALTHCHECK. Default: `heartbeat` |
 | `LOG_LEVEL` | No | Logging level. Default: `INFO` |
 
 ## Adding a Plugin
@@ -183,10 +185,10 @@ examples/          Unmodified slixmpp sample code (reference only)
 
 ### Phase 5: UX & Operations
 - [x] Help command (`help`, `help <command>`)
-- [ ] Docker HEALTHCHECK (liveness probe)
+- [x] Docker HEALTHCHECK (liveness probe)
 - [ ] Rate limiting (per-user cooldown)
 - [ ] Command usage stats (`stats`)
-- [ ] Bot status command (`ping`, `status` — uptime, plugins, memory)
+- [x] Bot status command (`ping`, `status` — uptime, plugins, memory)
 - [ ] Multi-turn LLM conversations (per-user context)
 - [ ] Web search plugin (`search <query>`, DuckDuckGo/SearXNG)
 - [ ] ntfy notification integration (`notify <message>`)
