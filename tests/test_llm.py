@@ -174,3 +174,156 @@ class TestLLMPlugin:
             result = await plugin.handle_command(None, msg, "hello")
 
         assert result == "Ollama request failed."
+
+
+class TestMultiTurn:
+    """Test multi-turn conversation behavior."""
+
+    def _mock_response(self, content: str = "Hi!"):
+        mock = MagicMock()
+        mock.json.return_value = {"message": {"content": content}}
+        mock.raise_for_status = MagicMock()
+        return mock
+
+    @pytest.mark.asyncio
+    async def test_second_message_includes_history(self):
+        plugin = LLMPlugin(url="http://test:11434", model="test-model")
+        msg = _make_msg("chat")
+
+        with patch("requests.post", return_value=self._mock_response("Hello!")):
+            await plugin.handle_command(None, msg, "hello")
+
+        mock2 = self._mock_response("Yes, that's right.")
+        with patch("requests.post", return_value=mock2) as mock_post:
+            await plugin.handle_command(None, msg, "what did I just say?")
+
+        messages = mock_post.call_args[1]["json"]["messages"]
+        assert messages == [
+            {"role": "user", "content": "hello"},
+            {"role": "assistant", "content": "Hello!"},
+            {"role": "user", "content": "what did I just say?"},
+        ]
+
+    @pytest.mark.asyncio
+    async def test_system_prompt_with_history(self):
+        plugin = LLMPlugin(url="http://test:11434", model="test-model", system_prompt="Be brief.")
+        msg = _make_msg("chat")
+
+        with patch("requests.post", return_value=self._mock_response("Hi")):
+            await plugin.handle_command(None, msg, "hello")
+
+        with patch("requests.post", return_value=self._mock_response("Yep")) as mock_post:
+            await plugin.handle_command(None, msg, "again?")
+
+        messages = mock_post.call_args[1]["json"]["messages"]
+        assert messages[0] == {"role": "system", "content": "Be brief."}
+        assert messages[1] == {"role": "user", "content": "hello"}
+        assert messages[2] == {"role": "assistant", "content": "Hi"}
+        assert messages[3] == {"role": "user", "content": "again?"}
+
+    @pytest.mark.asyncio
+    async def test_different_users_separate_conversations(self):
+        plugin = LLMPlugin(url="http://test:11434", model="test-model")
+        msg_a = _make_msg("chat", sender="a@example.com")
+        msg_b = _make_msg("chat", sender="b@example.com")
+
+        with patch("requests.post", return_value=self._mock_response("A response")):
+            await plugin.handle_command(None, msg_a, "hi from A")
+
+        with patch("requests.post", return_value=self._mock_response("B response")) as mock_post:
+            await plugin.handle_command(None, msg_b, "hi from B")
+
+        # User B's conversation should NOT include user A's messages
+        messages = mock_post.call_args[1]["json"]["messages"]
+        assert messages == [{"role": "user", "content": "hi from B"}]
+
+    @pytest.mark.asyncio
+    async def test_reset_clears_conversation(self):
+        plugin = LLMPlugin(url="http://test:11434", model="test-model")
+        msg = _make_msg("chat")
+
+        with patch("requests.post", return_value=self._mock_response("Hello!")):
+            await plugin.handle_command(None, msg, "hello")
+
+        # Reset
+        result = await plugin.handle_command(None, msg, "reset")
+        assert "reset" in result.lower()
+
+        # Next message should be fresh (no history)
+        with patch("requests.post", return_value=self._mock_response("Hi again")) as mock_post:
+            await plugin.handle_command(None, msg, "hi again")
+
+        messages = mock_post.call_args[1]["json"]["messages"]
+        assert messages == [{"role": "user", "content": "hi again"}]
+
+    @pytest.mark.asyncio
+    async def test_max_messages_trimming(self):
+        plugin = LLMPlugin(url="http://test:11434", model="test-model", max_messages=4)
+        msg = _make_msg("chat")
+
+        # Send 3 messages (creates 6 messages in history: 3 user + 3 assistant)
+        for i in range(3):
+            with patch("requests.post", return_value=self._mock_response(f"Reply {i}")):
+                await plugin.handle_command(None, msg, f"Message {i}")
+
+        # Now history has 6 messages, but max is 4
+        # After the 4th message, history should be trimmed to last 4
+        with patch("requests.post", return_value=self._mock_response("Reply 3")) as mock_post:
+            await plugin.handle_command(None, msg, "Message 3")
+
+        messages = mock_post.call_args[1]["json"]["messages"]
+        # Should have at most 4 messages (trimmed)
+        assert len(messages) <= 4
+
+    @pytest.mark.asyncio
+    async def test_idle_timeout_resets_conversation(self):
+        plugin = LLMPlugin(url="http://test:11434", model="test-model", idle_timeout=1)
+        msg = _make_msg("chat")
+
+        with patch("requests.post", return_value=self._mock_response("Hello!")):
+            await plugin.handle_command(None, msg, "hello")
+
+        # Simulate idle timeout by manipulating last_active
+        conv = plugin._conversations["user@example.com"]
+        import time
+
+        conv._last_active = time.time() - 100  # Expired
+
+        # Next message should start fresh
+        with patch("requests.post", return_value=self._mock_response("Hi")) as mock_post:
+            await plugin.handle_command(None, msg, "are you still there?")
+
+        messages = mock_post.call_args[1]["json"]["messages"]
+        assert messages == [{"role": "user", "content": "are you still there?"}]
+
+    @pytest.mark.asyncio
+    async def test_connection_error_does_not_corrupt_history(self):
+        plugin = LLMPlugin(url="http://test:11434", model="test-model")
+        msg = _make_msg("chat")
+
+        # First message succeeds
+        with patch("requests.post", return_value=self._mock_response("Hello!")):
+            await plugin.handle_command(None, msg, "hello")
+
+        # Second message fails with connection error
+        with patch("requests.post", side_effect=requests.ConnectionError("refused")):
+            result = await plugin.handle_command(None, msg, "still there?")
+        assert "Could not reach" in result
+
+        # Third message should still have the first exchange in history
+        with patch("requests.post", return_value=self._mock_response("I'm here!")) as mock_post:
+            await plugin.handle_command(None, msg, "are you there?")
+
+        messages = mock_post.call_args[1]["json"]["messages"]
+        # Should include the first successful exchange
+        assert {"role": "user", "content": "hello"} in messages
+        assert {"role": "assistant", "content": "Hello!"} in messages
+        assert {"role": "user", "content": "are you there?"} in messages
+
+    @pytest.mark.asyncio
+    async def test_reset_case_insensitive(self):
+        plugin = LLMPlugin(url="http://test:11434", model="test-model")
+        msg = _make_msg("chat")
+
+        result = await plugin.handle_command(None, msg, "RESET")
+        assert "reset" in result.lower()
