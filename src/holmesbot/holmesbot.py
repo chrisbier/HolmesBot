@@ -455,6 +455,37 @@ class HolmesBot(slixmpp.ClientXMPP):
         return False
 
 
+class _JsonFormatter(logging.Formatter):
+    """Format log records as JSON lines."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        import json
+
+        entry: dict[str, object] = {
+            "ts": self.formatTime(record, "%Y-%m-%dT%H:%M:%S%z"),
+            "level": record.levelname,
+            "logger": record.name,
+            "msg": record.getMessage(),
+        }
+        if record.exc_info:
+            entry["exc"] = self.formatException(record.exc_info)
+        return json.dumps(entry)
+
+
+def _configure_logging() -> None:
+    """Configure logging based on LOG_LEVEL and LOG_FORMAT env vars."""
+    level_name = os.environ.get("LOG_LEVEL", "INFO").upper()
+    level = getattr(logging, level_name, logging.INFO)
+    log_format = os.environ.get("LOG_FORMAT", "text").lower()
+
+    if log_format == "json":
+        handler = logging.StreamHandler()
+        handler.setFormatter(_JsonFormatter())
+        logging.basicConfig(level=level, handlers=[handler])
+    else:
+        logging.basicConfig(level=level, format="%(levelname)-8s %(message)s")
+
+
 if __name__ == "__main__":
     # Read JID and password from environment variables
     jid = os.environ.get("XMPP_JID")
@@ -484,7 +515,7 @@ if __name__ == "__main__":
     if admin_jids:
         logging.info("Admin JID whitelist active: %s", ", ".join(sorted(admin_jids)))
 
-    logging.basicConfig(level=logging.DEBUG, format="%(levelname)-8s %(message)s")
+    _configure_logging()
 
     xmpp = HolmesBot(
         jid,
