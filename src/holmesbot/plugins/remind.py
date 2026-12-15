@@ -20,6 +20,8 @@ class RemindPlugin(Plugin):
     Time formats: 5m, 2h, 1d, 14:30, 2026-12-20 09:00
     """
 
+    description = "Set, list, and clear reminders"
+
     def __init__(self, store: ReminderStore | None = None):
         self._store = store or ReminderStore()
 

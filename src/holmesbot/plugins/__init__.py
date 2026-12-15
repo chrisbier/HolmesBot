@@ -16,10 +16,12 @@ class Plugin(ABC):
             restriction.
         dm_only: If True, this plugin's commands only work in private chat
             (DM). In MUC (groupchat), the bot replies with a notice.
+        description: One-line summary shown in the `help` command.
     """
 
     allowed_jids: frozenset[str] | None = None
     dm_only: bool = False
+    description: str = ""
 
     @abstractmethod
     def get_command_prefixes(self) -> list[str]:

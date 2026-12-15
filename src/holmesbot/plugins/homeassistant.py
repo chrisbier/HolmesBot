@@ -31,6 +31,7 @@ class HomeAssistantPlugin(Plugin):
         HA_TOKEN: Long-lived access token (required for this plugin to work)
     """
 
+    description = "Home Assistant entity state + service calls (DM only)"
     dm_only = True
 
     def __init__(

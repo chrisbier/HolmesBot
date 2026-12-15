@@ -31,6 +31,8 @@ MAX_DAYS = 30
 class CalendarPlugin(Plugin):
     """Calendar plugin that reads events from a CALDAV server."""
 
+    description = "CALDAV calendar events (today or next N days)"
+
     def __init__(
         self,
         url: str | None = None,

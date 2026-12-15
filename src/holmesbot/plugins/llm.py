@@ -22,6 +22,8 @@ class LLMPlugin(Plugin):
         OLLAMA_SYSTEM_PROMPT: Optional system prompt prepended to conversations
     """
 
+    description = "Chat with a local Ollama LLM"
+
     def __init__(
         self,
         url: str | None = None,
