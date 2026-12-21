@@ -127,16 +127,6 @@ class TestLLMPlugin:
         assert result == "Could not reach Ollama server."
 
     @pytest.mark.asyncio
-    async def test_timeout(self):
-        plugin = LLMPlugin(url="http://test:11434", model="test-model")
-        msg = _make_msg("chat hello")
-
-        with patch("requests.post", side_effect=requests.Timeout("timed out")):
-            result = await plugin.handle_command(None, msg, "hello")
-
-        assert "timed out" in result
-
-    @pytest.mark.asyncio
     async def test_http_error(self):
         plugin = LLMPlugin(url="http://test:11434", model="test-model")
         msg = _make_msg("chat hello")
@@ -327,3 +317,101 @@ class TestMultiTurn:
 
         result = await plugin.handle_command(None, msg, "RESET")
         assert "reset" in result.lower()
+
+
+class _FakeJID:
+    """Stand-in for slixmpp's JID: only the parts the plugin touches."""
+
+    def __init__(self, bare: str) -> None:
+        self.bare = bare
+
+
+class _FakeBot:
+    """Records replies sent through send_reply."""
+
+    def __init__(self) -> None:
+        self.sent: list[tuple[object, str, str]] = []
+
+    async def send_reply(self, mto: object, mtype: str, body: str) -> None:
+        self.sent.append((mto, mtype, body))
+
+
+def _bg_msg(body: str, sender: str = "user@example.com") -> dict[str, object]:
+    return {"type": "chat", "body": body, "from": _FakeJID(sender)}
+
+
+class TestLLMBackground:
+    """The chat command must not hold the caller while the model is thinking."""
+
+    @pytest.mark.asyncio
+    async def test_returns_ack_and_sends_reply_later(self):
+        import asyncio
+
+        plugin = LLMPlugin(url="http://test:11434", model="test-model")
+        bot = _FakeBot()
+        gate = asyncio.Event()
+
+        def slow_post(*args: object, **kwargs: object) -> MagicMock:
+            # Block the worker thread until the test has seen the ack.
+            import threading
+
+            done = threading.Event()
+            while not done.wait(0.01):
+                if gate.is_set():
+                    break
+            resp = MagicMock()
+            resp.json.return_value = {"message": {"content": " Hi there "}}
+            return resp
+
+        with patch("requests.post", side_effect=slow_post):
+            ack = await plugin.handle_command(bot, _bg_msg("chat hi"), "hello")
+            assert ack == "Thinking... I'll reply when the model is done."
+            assert bot.sent == []
+
+            gate.set()
+            for _ in range(200):
+                if bot.sent:
+                    break
+                await asyncio.sleep(0.01)
+
+        assert len(bot.sent) == 1
+        target, mtype, body = bot.sent[0]
+        assert isinstance(target, _FakeJID) and target.bare == "user@example.com"
+        assert mtype == "chat"
+        assert body == "Hi there"
+
+    @pytest.mark.asyncio
+    async def test_background_connection_error_is_reported(self):
+        import asyncio
+
+        plugin = LLMPlugin(url="http://test:11434", model="test-model")
+        bot = _FakeBot()
+        with patch("requests.post", side_effect=requests.ConnectionError("down")):
+            await plugin.handle_command(bot, _bg_msg("chat hi"), "hello")
+            for _ in range(200):
+                if bot.sent:
+                    break
+                await asyncio.sleep(0.01)
+        assert [b for _, _, b in bot.sent] == ["Could not reach Ollama server."]
+
+    @pytest.mark.asyncio
+    async def test_background_unexpected_error_is_reported(self):
+        import asyncio
+
+        plugin = LLMPlugin(url="http://test:11434", model="test-model")
+        bot = _FakeBot()
+        with patch("requests.post", side_effect=ValueError("boom")):
+            await plugin.handle_command(bot, _bg_msg("chat hi"), "hello")
+            for _ in range(200):
+                if bot.sent:
+                    break
+                await asyncio.sleep(0.01)
+        assert [b for _, _, b in bot.sent] == ["Ollama request failed."]
+
+    @pytest.mark.asyncio
+    async def test_without_bot_answer_is_returned_directly(self):
+        plugin = LLMPlugin(url="http://test:11434", model="test-model")
+        with patch("requests.post") as post:
+            post.return_value.json.return_value = {"message": {"content": "Direct"}}
+            result = await plugin.handle_command(None, _bg_msg("chat x"), "x")
+        assert result == "Direct"

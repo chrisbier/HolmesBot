@@ -82,6 +82,8 @@ class LLMPlugin(Plugin):
         self._max_messages = max_messages or int(os.environ.get("OLLAMA_MAX_MESSAGES", "10"))
         self._idle_timeout = idle_timeout or int(os.environ.get("OLLAMA_IDLE_TIMEOUT", "1800"))
         self._conversations: dict[str, Conversation] = {}
+        # Strong references so background reply tasks are not garbage-collected.
+        self._tasks: set[asyncio.Task[None]] = set()
 
     def get_command_prefixes(self) -> list[str]:
         return ["chat"]
@@ -96,21 +98,56 @@ class LLMPlugin(Plugin):
         return conv
 
     async def handle_command(self, bot: Any, msg: dict[str, object], args: str) -> str | None:
-        """Handle a chat command with multi-turn context."""
+        """Handle a chat command with multi-turn context.
+
+        When a bot is available the model call runs in the background, so the
+        event loop keeps serving other messages. The immediate return value is
+        an acknowledgement, and the model's answer is sent to the sender when
+        it is ready. Without a bot (tests, direct calls) the answer is returned
+        directly.
+        """
         if not args:
             return f"Usage: chat <your question> (model: {self._model})"
 
+        jid = self._sender_jid(msg)
+        conv = self._get_conversation(jid)
+
         # Handle reset command
         if args.strip().lower() == "reset":
-            jid = self._sender_jid(msg)
-            conv = self._get_conversation(jid)
             conv.clear()
             self._cleanup_expired()
             return "Conversation reset. Start a new one!"
 
-        jid = self._sender_jid(msg)
-        conv = self._get_conversation(jid)
         conv.add_user(args)
+
+        if bot is None:
+            return await self._answer(conv, args)
+
+        task = asyncio.create_task(self._reply_later(bot, msg, conv, args))
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+        return "Thinking... I'll reply when the model is done."
+
+    async def _reply_later(
+        self, bot: Any, msg: dict[str, object], conv: Conversation, args: str
+    ) -> None:
+        """Run the model call and send the answer back to the sender."""
+        try:
+            result = await self._answer(conv, args)
+        except Exception:  # pylint: disable=broad-exception-caught
+            # _answer handles expected errors itself; this guards the task so a
+            # bug is logged instead of silently dropping the reply.
+            log.exception("Chat reply task failed")
+            result = "Ollama request failed."
+
+        # Build the reply JID from the sender's own JID type so this module
+        # does not import slixmpp. Groupchat senders are reduced to the room.
+        sender: Any = msg["from"]
+        target = type(sender)(sender.bare)
+        await bot.send_reply(target, msg["type"], result)
+
+    async def _answer(self, conv: Conversation, args: str) -> str:
+        """Call Ollama with the conversation history and return the reply text."""
 
         def _call_ollama() -> str:
             messages: list[dict[str, str]] = []
@@ -125,7 +162,9 @@ class LLMPlugin(Plugin):
                     "messages": messages,
                     "stream": False,
                 },
-                timeout=120,
+                # No client-side timeout: slow local models may take minutes to
+                # respond, and cutting them off wastes the whole request. The
+                # connection and HTTP error handling below still applies.
             )
             response.raise_for_status()
             data: dict[str, object] = response.json()
@@ -149,9 +188,6 @@ class LLMPlugin(Plugin):
             log.error("Cannot reach Ollama at %s", self._url)
             conv.add_user("")  # Remove the pending user message
             return "Could not reach Ollama server."
-        except requests.Timeout:
-            log.error("Ollama request timed out")
-            return "Ollama request timed out (120s)."
         except requests.HTTPError as e:
             status = e.response.status_code if e.response is not None else "?"
             log.error("Ollama HTTP error: %s", status)
