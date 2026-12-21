@@ -106,6 +106,9 @@ plugins should still handle expected errors.
   dependency changes.
 - Branch naming: `topic/<Area>/<Description>` (e.g. `topic/Calendar/Initial`,
   `topic/Omemo/Initial02`). One branch per feature or fix area.
+- Every issue gets its own branch (or at least its own commit), and that
+  branch/commit names the issue number: `Refs #N` or `Closes #N` in the commit
+  message and `Closes #N` in the PR body, so work is traceable to its issue.
 - Tests are `async def test_...` where needed (pytest-asyncio auto mode).
   Test behavior, including edge cases and failure paths; do not make network
   connections.
