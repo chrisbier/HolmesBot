@@ -318,6 +318,71 @@ class TestMultiTurn:
         result = await plugin.handle_command(None, msg, "RESET")
         assert "reset" in result.lower()
 
+    @pytest.mark.asyncio
+    async def test_idle_expiry_prefixes_new_context_note(self):
+        import time
+
+        plugin = LLMPlugin(url="http://test:11434", model="test-model", idle_timeout=1)
+        msg = _make_msg("chat")
+
+        with patch("requests.post", return_value=self._mock_response("First!")):
+            await plugin.handle_command(None, msg, "hello")
+
+        # Let the conversation expire from inactivity.
+        conv = plugin._conversations["user@example.com"]
+        conv._last_active = time.time() - 100
+
+        with patch("requests.post", return_value=self._mock_response("Second")):
+            result = await plugin.handle_command(None, msg, "again?")
+
+        assert "New context started" in result
+        assert result.endswith("Second")
+
+    @pytest.mark.asyncio
+    async def test_no_note_on_continuation(self):
+        plugin = LLMPlugin(url="http://test:11434", model="test-model")
+        msg = _make_msg("chat")
+
+        with patch("requests.post", return_value=self._mock_response("Hi!")):
+            await plugin.handle_command(None, msg, "hello")
+        with patch("requests.post", return_value=self._mock_response("Still here")):
+            result = await plugin.handle_command(None, msg, "again?")
+
+        assert "New context started" not in result
+        assert result == "Still here"
+
+    @pytest.mark.asyncio
+    async def test_no_note_on_first_message(self):
+        plugin = LLMPlugin(url="http://test:11434", model="test-model")
+        msg = _make_msg("chat")
+
+        with patch("requests.post", return_value=self._mock_response("Hi!")):
+            result = await plugin.handle_command(None, msg, "hello")
+
+        # No prior context, so no "new context" note.
+        assert "New context started" not in result
+        assert result == "Hi!"
+
+    @pytest.mark.asyncio
+    async def test_new_context_note_not_stored_in_history(self):
+        import time
+
+        plugin = LLMPlugin(url="http://test:11434", model="test-model", idle_timeout=1)
+        msg = _make_msg("chat")
+
+        with patch("requests.post", return_value=self._mock_response("First!")):
+            await plugin.handle_command(None, msg, "hello")
+
+        conv = plugin._conversations["user@example.com"]
+        conv._last_active = time.time() - 100
+
+        with patch("requests.post", return_value=self._mock_response("Second")) as post:
+            await plugin.handle_command(None, msg, "again?")
+
+        # The note is user-facing only; it must not leak into the model history.
+        for m in post.call_args[1]["json"]["messages"]:
+            assert "New context started" not in m["content"]
+
 
 class _FakeJID:
     """Stand-in for slixmpp's JID: only the parts the plugin touches."""
@@ -423,3 +488,40 @@ class TestLLMBackground:
             post.return_value.json.return_value = {"message": {"content": "Direct"}}
             result = await plugin.handle_command(None, _bg_msg("chat x"), "x")
         assert result == "Direct"
+
+    @pytest.mark.asyncio
+    async def test_background_expiry_prefixes_note(self):
+        import asyncio
+        import time
+
+        plugin = LLMPlugin(url="http://test:11434", model="test-model", idle_timeout=1)
+        bot = _FakeBot()
+
+        def resp(content: str) -> MagicMock:
+            r = MagicMock()
+            r.json.return_value = {"message": {"content": content}}
+            return r
+
+        # First message establishes the conversation.
+        with patch("requests.post", return_value=resp("First!")):
+            await plugin.handle_command(bot, _bg_msg("chat hi"), "hello")
+            for _ in range(200):
+                if bot.sent:
+                    break
+                await asyncio.sleep(0.01)
+
+        # Expire it from inactivity.
+        conv = plugin._conversations["user@example.com"]
+        conv._last_active = time.time() - 100
+
+        # Second message's reply should carry the new-context note.
+        with patch("requests.post", return_value=resp("Second")):
+            await plugin.handle_command(bot, _bg_msg("chat hi"), "again?")
+            for _ in range(200):
+                if len(bot.sent) >= 2:
+                    break
+                await asyncio.sleep(0.01)
+
+        assert len(bot.sent) == 2
+        assert bot.sent[1][2].startswith("(New context started")
+        assert bot.sent[1][2].endswith("Second")

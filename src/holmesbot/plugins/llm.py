@@ -88,14 +88,27 @@ class LLMPlugin(Plugin):
     def get_command_prefixes(self) -> list[str]:
         return ["chat"]
 
-    def _get_conversation(self, jid: str) -> Conversation:
-        """Get or create a conversation for a user."""
+    def _get_conversation(self, jid: str) -> tuple[Conversation, bool]:
+        """Get or create a conversation for a user.
+
+        Returns (conversation, restarted), where restarted is True when a
+        fresh conversation replaced one that had expired from inactivity —
+        i.e., a new context started without the user asking for it.
+        """
         jid_lower = jid.lower()
         conv = self._conversations.get(jid_lower)
+        restarted = conv is not None and conv.is_expired
         if conv is None or conv.is_expired:
             conv = Conversation(self._max_messages, self._idle_timeout)
             self._conversations[jid_lower] = conv
-        return conv
+        return conv, restarted
+
+    @staticmethod
+    def _new_context_note(restarted: bool) -> str:
+        """A short prefix shown when a context silently restarted from idle."""
+        if not restarted:
+            return ""
+        return "(New context started — the previous conversation expired after inactivity.)\n\n"
 
     async def handle_command(self, bot: Any, msg: dict[str, object], args: str) -> str | None:
         """Handle a chat command with multi-turn context.
@@ -110,7 +123,7 @@ class LLMPlugin(Plugin):
             return f"Usage: chat <your question> (model: {self._model})"
 
         jid = self._sender_jid(msg)
-        conv = self._get_conversation(jid)
+        conv, restarted = self._get_conversation(jid)
 
         # Handle reset command
         if args.strip().lower() == "reset":
@@ -119,17 +132,24 @@ class LLMPlugin(Plugin):
             return "Conversation reset. Start a new one!"
 
         conv.add_user(args)
+        note = self._new_context_note(restarted)
 
         if bot is None:
-            return await self._answer(conv, args)
+            result = await self._answer(conv, args)
+            return f"{note}{result}"
 
-        task = asyncio.create_task(self._reply_later(bot, msg, conv, args))
+        task = asyncio.create_task(self._reply_later(bot, msg, conv, args, note))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
         return "Thinking... I'll reply when the model is done."
 
     async def _reply_later(
-        self, bot: Any, msg: dict[str, object], conv: Conversation, args: str
+        self,
+        bot: Any,
+        msg: dict[str, object],
+        conv: Conversation,
+        args: str,
+        note: str = "",
     ) -> None:
         """Run the model call and send the answer back to the sender.
 
@@ -153,7 +173,7 @@ class LLMPlugin(Plugin):
                 # so a bug is logged instead of silently dropping the reply.
                 log.exception("Chat reply task failed")
                 result = "Ollama request failed."
-            await bot.send_reply(target, mtype, result)
+            await bot.send_reply(target, mtype, f"{note}{result}")
         finally:
             bot.set_typing(target, mtype, "active")
 
