@@ -131,20 +131,31 @@ class LLMPlugin(Plugin):
     async def _reply_later(
         self, bot: Any, msg: dict[str, object], conv: Conversation, args: str
     ) -> None:
-        """Run the model call and send the answer back to the sender."""
-        try:
-            result = await self._answer(conv, args)
-        except Exception:  # pylint: disable=broad-exception-caught
-            # _answer handles expected errors itself; this guards the task so a
-            # bug is logged instead of silently dropping the reply.
-            log.exception("Chat reply task failed")
-            result = "Ollama request failed."
+        """Run the model call and send the answer back to the sender.
 
+        Sends an XEP-0085 "composing" chat state so the client shows a live
+        "typing…" indicator while the model works, then clears it with
+        "active" once the reply is out (in a finally, so it always clears even
+        if sending the reply fails).
+        """
         # Build the reply JID from the sender's own JID type so this module
         # does not import slixmpp. Groupchat senders are reduced to the room.
         sender: Any = msg["from"]
         target = type(sender)(sender.bare)
-        await bot.send_reply(target, msg["type"], result)
+        mtype = msg["type"]
+
+        bot.set_typing(target, mtype, "composing")
+        try:
+            try:
+                result = await self._answer(conv, args)
+            except Exception:  # pylint: disable=broad-exception-caught
+                # _answer handles expected errors itself; this guards the task
+                # so a bug is logged instead of silently dropping the reply.
+                log.exception("Chat reply task failed")
+                result = "Ollama request failed."
+            await bot.send_reply(target, mtype, result)
+        finally:
+            bot.set_typing(target, mtype, "active")
 
     async def _answer(self, conv: Conversation, args: str) -> str:
         """Call Ollama with the conversation history and return the reply text."""
