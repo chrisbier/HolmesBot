@@ -59,6 +59,12 @@ class TestLLMPlugin:
         result = await plugin.handle_command(None, msg, "")
         assert "Usage:" in result
         assert "test-model" in result
+        # The reset subcommand is discoverable from the usage line (#14).
+        assert "chat reset" in result
+
+    def test_description_surfaces_reset(self):
+        # Shown in the top-level 'help' list, so users discover chat reset (#14).
+        assert "reset" in LLMPlugin.description.lower()
 
     @pytest.mark.asyncio
     async def test_successful_response(self):
