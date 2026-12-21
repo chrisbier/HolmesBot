@@ -327,13 +327,17 @@ class _FakeJID:
 
 
 class _FakeBot:
-    """Records replies sent through send_reply."""
+    """Records replies sent through send_reply and typing states set."""
 
     def __init__(self) -> None:
         self.sent: list[tuple[object, str, str]] = []
+        self.typing: list[str] = []
 
     async def send_reply(self, mto: object, mtype: str, body: str) -> None:
         self.sent.append((mto, mtype, body))
+
+    def set_typing(self, mto: object, mtype: str, state: str) -> None:
+        self.typing.append(state)
 
 
 def _bg_msg(body: str, sender: str = "user@example.com") -> dict[str, object]:
@@ -379,6 +383,8 @@ class TestLLMBackground:
         assert isinstance(target, _FakeJID) and target.bare == "user@example.com"
         assert mtype == "chat"
         assert body == "Hi there"
+        # Typing indicator was shown while working, then cleared.
+        assert bot.typing == ["composing", "active"]
 
     @pytest.mark.asyncio
     async def test_background_connection_error_is_reported(self):
@@ -393,6 +399,8 @@ class TestLLMBackground:
                     break
                 await asyncio.sleep(0.01)
         assert [b for _, _, b in bot.sent] == ["Could not reach Ollama server."]
+        # Typing indicator is cleared even when the call fails.
+        assert bot.typing == ["composing", "active"]
 
     @pytest.mark.asyncio
     async def test_background_unexpected_error_is_reported(self):

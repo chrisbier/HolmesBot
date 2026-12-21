@@ -2,6 +2,7 @@ import asyncio
 import logging
 import os
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Literal
 
@@ -19,6 +20,13 @@ from slixmpp.jid import JID  # pylint: disable=no-name-in-module
 # slixmpp_omemo currently only produces legacy OMEMO elements for outgoing
 # messages (no XEP-0420 SCE support yet), so EME metadata is set for it.
 OMEMO_LEGACY_NS = "eu.siacs.conversations.axolotl"
+
+# Chat state notifications (XEP-0085) namespace. Used for the "typing…"
+# indicator shown while the bot is composing a reply.
+CHATSTATES_NS = "urn:xmpp:chatstates"
+
+# Valid XEP-0085 chat states.
+_CHAT_STATES = ("composing", "paused", "active", "gone", "closed", "inactive")
 
 # OMEMO plugin must be imported before session_start so XEP_0384Impl is registered
 import holmesbot.omemo  # noqa: F401, E402
@@ -143,6 +151,30 @@ class HolmesBot(slixmpp.ClientXMPP):
         """
         for chunk in self._split_message(body):
             await self._send_single(mto, mtype, chunk)
+
+    def set_typing(
+        self,
+        mto: JID,
+        mtype: Literal["chat", "normal", "groupchat"],
+        state: str,
+    ) -> None:
+        """Send an XEP-0085 chat-state notification (the "typing…" indicator).
+
+        Clients show a live "is typing…" status while the state is
+        ``composing``, and clear it when ``active`` (or when they receive a
+        regular message from the bot). Chat states carry no body, so they are
+        never OMEMO-encrypted; they are sent as a plain message stanza.
+
+        This is what lets a user tell that the bot is still working on a slow
+        reply instead of looking hung. Unknown states are ignored.
+        """
+        if state not in _CHAT_STATES:
+            log.warning("Ignoring invalid chat state: %r", state)
+            return
+        msg = self.make_message(mto=mto, mtype=mtype)
+        msg.set_from(self.boundjid)
+        msg.appendxml(ET.Element(f"{{{CHATSTATES_NS}}}{state}"))
+        msg.send()
 
     async def _send_single(
         self, mto: JID, mtype: Literal["chat", "normal", "groupchat"], body: str
