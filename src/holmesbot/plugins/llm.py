@@ -66,7 +66,7 @@ class LLMPlugin(Plugin):
         OLLAMA_IDLE_TIMEOUT: Seconds before auto-reset (default: 1800)
     """
 
-    description = "Chat with a local Ollama LLM (multi-turn)"
+    description = "Chat with a local Ollama LLM (multi-turn; 'chat reset' clears context)"
 
     def __init__(
         self,
@@ -98,7 +98,11 @@ class LLMPlugin(Plugin):
     async def handle_command(self, bot: Any, msg: dict[str, object], args: str) -> str | None:
         """Handle a chat command with multi-turn context."""
         if not args:
-            return f"Usage: chat <your question> (model: {self._model})"
+            return (
+                "Usage:\n"
+                f"  chat <your question>  — continue the conversation (model: {self._model})\n"
+                "  chat reset  — clear the conversation and start fresh"
+            )
 
         # Handle reset command
         if args.strip().lower() == "reset":
