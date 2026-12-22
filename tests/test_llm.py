@@ -531,3 +531,138 @@ class TestLLMBackground:
         assert len(bot.sent) == 2
         assert bot.sent[1][2].startswith("(New context started")
         assert bot.sent[1][2].endswith("Second")
+
+
+def _tool_call_response(url: str = "https://kclug.org", call_id: str = "c1") -> MagicMock:
+    """A model response that asks to call fetch_url."""
+    resp = MagicMock()
+    resp.raise_for_status = MagicMock()
+    resp.json.return_value = {
+        "message": {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+                {
+                    "id": call_id,
+                    "function": {"name": "fetch_url", "arguments": {"url": url}},
+                }
+            ],
+        }
+    }
+    return resp
+
+
+def _fetch_response(text: str) -> MagicMock:
+    resp = MagicMock()
+    resp.text = text
+    resp.headers = {"Content-Type": "text/html"}
+    resp.raise_for_status = MagicMock()
+    return resp
+
+
+class TestLLMUrlFetcher:
+    """The chat model can read a web page via the fetch_url tool (#16)."""
+
+    @pytest.mark.asyncio
+    async def test_fetch_tool_offered_to_model(self):
+        plugin = LLMPlugin(url="http://test:11434", model="test-model")
+        msg = _make_msg("chat")
+        resp = MagicMock()
+        resp.json.return_value = {"message": {"content": "Hi"}}
+        resp.raise_for_status = MagicMock()
+        with patch("requests.post", return_value=resp) as post:
+            await plugin.handle_command(None, msg, "hello")
+        tools = post.call_args[1]["json"]["tools"]
+        assert any(t["function"]["name"] == "fetch_url" for t in tools)
+
+    @pytest.mark.asyncio
+    async def test_tool_loop_fetches_and_answers(self):
+        plugin = LLMPlugin(url="http://test:11434", model="test-model")
+        msg = _make_msg("chat")
+        final = MagicMock()
+        final.json.return_value = {"message": {"content": "KCLUG is a Linux user group."}}
+        final.raise_for_status = MagicMock()
+        fetch_html = "<h1>Kansas City Linux User Group</h1>"
+
+        with (
+            patch("requests.post", side_effect=[_tool_call_response(), final]) as post,
+            patch("requests.get", return_value=_fetch_response(fetch_html)) as get,
+        ):
+            result = await plugin.handle_command(None, msg, "check https://kclug.org")
+
+        assert result == "KCLUG is a Linux user group."
+        # The bot fetched the URL the model requested.
+        get.assert_called_once()
+        assert get.call_args[0][0] == "https://kclug.org"
+        # The fetched content was fed back to the model as a tool message.
+        second_messages = post.call_args_list[1][1]["json"]["messages"]
+        tool_msgs = [m for m in second_messages if m.get("role") == "tool"]
+        assert len(tool_msgs) == 1
+        assert "Kansas City Linux User Group" in tool_msgs[0]["content"]
+
+    @pytest.mark.asyncio
+    async def test_fetch_error_is_reported_to_model(self):
+        plugin = LLMPlugin(url="http://test:11434", model="test-model")
+        msg = _make_msg("chat")
+        final = MagicMock()
+        final.json.return_value = {"message": {"content": "That site is down."}}
+        final.raise_for_status = MagicMock()
+
+        with (
+            patch(
+                "requests.post",
+                side_effect=[_tool_call_response("https://down.example"), final],
+            ) as post,
+            patch("requests.get", side_effect=requests.ConnectionError("nope")),
+        ):
+            result = await plugin.handle_command(None, msg, "check https://down.example")
+
+        assert result == "That site is down."
+        second_messages = post.call_args_list[1][1]["json"]["messages"]
+        tool_msgs = [m for m in second_messages if m.get("role") == "tool"]
+        assert tool_msgs and "down.example" in tool_msgs[0]["content"]
+
+    @pytest.mark.asyncio
+    async def test_stops_after_max_tool_iterations(self):
+        plugin = LLMPlugin(url="http://test:11434", model="test-model", max_tool_iters=2)
+        msg = _make_msg("chat")
+        with (
+            patch("requests.post", return_value=_tool_call_response("https://x.example")) as post,
+            patch("requests.get", return_value=_fetch_response("<p>ok</p>")),
+        ):
+            result = await plugin.handle_command(None, msg, "check https://x.example")
+        assert "limit" in result.lower() or "stopped" in result.lower()
+        # Bounded by max_tool_iters model calls.
+        assert post.call_count == 2
+
+    @pytest.mark.asyncio
+    async def test_fetch_url_rejects_non_http(self):
+        plugin = LLMPlugin(url="http://test:11434", model="test-model")
+        result = await plugin._fetch_url("file:///etc/passwd")
+        assert "http" in result.lower() or "supported" in result.lower()
+
+    @pytest.mark.asyncio
+    async def test_fetch_url_empty(self):
+        plugin = LLMPlugin(url="http://test:11434", model="test-model")
+        result = await plugin._fetch_url("")
+        assert "No URL" in result
+
+    @pytest.mark.asyncio
+    async def test_fetch_url_truncates(self):
+        plugin = LLMPlugin(url="http://test:11434", model="test-model")
+        plugin._max_fetch_chars = 10
+        with patch("requests.get", return_value=_fetch_response("<p>" + "a" * 500 + "</p>")):
+            result = await plugin._fetch_url("https://x.example")
+        assert len(result) <= 10
+
+    def test_html_to_text_strips_tags_and_scripts(self):
+        raw = (
+            "<html><head><style>.x{}</style></head>"
+            "<body><h1>Title</h1><p>First para</p><script>evil()</script>"
+            "<p>Second para</p></body></html>"
+        )
+        text = LLMPlugin._html_to_text(raw)
+        assert "Title" in text and "First para" in text and "Second para" in text
+        assert "<" not in text
+        assert "evil()" not in text  # script removed
+        assert ".x{}" not in text  # style removed
