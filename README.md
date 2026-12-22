@@ -219,6 +219,70 @@ examples/          Unmodified slixmpp sample code (reference only)
 - [ ] Plugin hot-reload
 - [ ] Config file (YAML/TOML alongside env vars)
 
+## Known Issues & TODOs
+
+Concrete bugs found during code review, ordered by impact. Line references are
+against the current `main` branch; re-check before fixing. Each item is a good
+self-contained task (fix → green gate → branch + PR).
+
+### High priority
+
+- [ ] **Weather plugin blocks the event loop** — `src/holmesbot/plugins/weather.py:71,85,99`.
+  `get_forecast` / `_geocode` / `_get_grid` are `async` but call blocking
+  `requests.get()` directly (no `asyncio.to_thread`). A weather command stalls the
+  *entire* bot (all plugins, incoming messages) for up to ~30s (three sequential
+  10s calls). Every other plugin already uses `asyncio.to_thread`.
+  Fix: wrap each call in `asyncio.to_thread`.
+- [ ] **MUC rate limit is keyed on the room, not the user** — `src/holmesbot/holmesbot.py:438`.
+  `_check_rate_limit(msg["from"].bare)`; in a groupchat `.bare` is the room JID, so all
+  occupants in a room share one bucket — one spammer rate-limits the whole room.
+  Fix: key on the full `msg["from"]` (`room@server/nick`).
+- [ ] **MUC admin access control checks the room JID** — `src/holmesbot/holmesbot.py:417,461`.
+  `msg["from"].bare` is the room in MUC, which never matches `ADMIN_JIDS` (or per-plugin
+  `allowed_jids`) — so with `ADMIN_JIDS` set, *every* MUC command is rejected.
+  Fix: map occupant → real JID via `xep_0045` presence, restrict admin commands to DM,
+  or allow `room@server/nick` forms in the lists. (Related: issue #14.)
+- [ ] **A reminder is lost if its delivery fails** — `src/holmesbot/reminders.py:209` +
+  `due()` at `:111-119`. `store.due()` removes the reminders and persists the removal
+  *before* `send_fn` runs; if the XMPP send raises (transient, or not connected), the
+  reminder is permanently dropped with no retry.
+  Fix: remove only after successful delivery, or re-queue on failure.
+
+### Low priority / robustness
+
+- [ ] **Home Assistant `entity_id` is not validated** — `src/holmesbot/plugins/homeassistant.py:79`.
+  `entity_id` is interpolated into the URL unvalidated and unencoded.
+  Fix: validate the `domain.name` shape and `urllib.parse.quote` it.
+- [ ] **ntfy priority env var can crash startup** — `src/holmesbot/plugins/ntfy.py:44`.
+  `int(os.environ.get("NTFY_PRIORITY", "3"))` raises if the value is non-numeric.
+  Fix: wrap in try/except and fall back to the default.
+- [ ] **Unretained `asyncio.create_task` results** — `src/holmesbot/holmesbot.py:135,312`.
+  Best practice is to hold a reference to the task to avoid GC edge cases.
+- [ ] **Deprecated `asyncio.get_event_loop()`** — `src/holmesbot/holmesbot.py:567`.
+  `asyncio.get_event_loop().run_forever()` is the deprecated pattern; prefer
+  `asyncio.run` (future-compat; works for now).
+
+### Housekeeping (not bugs)
+
+- [ ] slixmpp 1.18.0 emits 12 internal `DeprecationWarning`s (element truth-value)
+  triggered via the MUC/access paths. Dependency-internal — upgrade slixmpp or add a
+  targeted warning filter.
+- [ ] NWS calls in `weather.py` send no `User-Agent` header (only Nominatim does). NWS
+  currently accepts it (verified `200`), but their API policy asks for a UA or API key —
+  send `_HEADERS` on the NWS calls for hygiene.
+
+### CI / Security
+
+- [ ] **Add security checks to the Forgejo Actions CI** (`.forgejo/workflows/ci.yml`,
+  `scripts/check.sh`). Current CI runs only ruff + mypy + pytest — there is no security
+  step. Candidate checks (add as new CI jobs/steps):
+  - `pip-audit` — scan the locked deps (`uv.lock`) against the PyPI/OSV advisory database.
+  - `bandit` — static analysis for common Python security issues (`eval`, weak crypto,
+    hardcoded secrets, insecure defaults).
+  - Secret scanning — `gitleaks` or `trufflehog` over the repo and history. This repo
+    handles a Forgejo token, HA token, ntfy auth, and XMPP creds, so a secret leaked into
+    git history is a real risk (see the recently revoked Forgejo token).
+
 ## Security Notes
 
 - All commands are indirect: the bot calls pre-built functions, never runs raw
