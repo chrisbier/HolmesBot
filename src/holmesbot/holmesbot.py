@@ -70,6 +70,7 @@ class HolmesBot(slixmpp.ClientXMPP):
         self._rate_limits: dict[str, list[float]] = {}
 
         self._register_plugins()
+        self._public_commands = self._parse_public_commands()
 
         self.add_event_handler("session_start", self.session_start)
         self.add_event_handler("message", self.message)
@@ -259,11 +260,14 @@ class HolmesBot(slixmpp.ClientXMPP):
             if not msg.get("body"):
                 return
             log.info(f"Received DM from {msg['from']}: {msg['body']}")
-            # Try plugin dispatch first, fall back to echo
+            # Try plugin dispatch first; if nothing matched, point the sender
+            # at the help command.
             handled = await self._dispatch_plugins(msg)
             if not handled:
                 await self.send_reply(
-                    JID(msg["from"].bare), "chat", f"Thanks for sending\n{msg['body']}"
+                    JID(msg["from"].bare),
+                    "chat",
+                    "I'm a command bot — try `help` to see what I can do.",
                 )
 
         elif msg["type"] == "groupchat":
@@ -406,19 +410,31 @@ class HolmesBot(slixmpp.ClientXMPP):
 
         return [c for c in chunks if c]
 
+    @staticmethod
+    def _parse_public_commands() -> frozenset[str]:
+        """Parse PUBLIC_COMMANDS: comma-separated command prefixes to expose publicly.
+
+        Commands with these prefixes stay usable by any JID even when
+        ADMIN_JIDS is set (e.g. ``PUBLIC_COMMANDS=chat,remind,stats``).
+        """
+        raw = os.environ.get("PUBLIC_COMMANDS", "")
+        return frozenset(p.strip().lower() for p in raw.split(",") if p.strip())
+
+    def _plugin_is_public(self, plugin: Any) -> bool:
+        """Whether a plugin's commands are usable by non-admin senders.
+
+        True if the plugin sets ``public = True``, or if any of its command
+        prefixes is listed in PUBLIC_COMMANDS.
+        """
+        if plugin.public:
+            return True
+        return any(p.lower() in self._public_commands for p in plugin.get_command_prefixes())
+
     async def _dispatch_plugins(self, msg: dict[str, Any]) -> bool:
         """Try to match message body against registered plugins.
 
         Returns True if a plugin handled the message.
         """
-        # Admin access control: only whitelisted JIDs can run commands.
-        # If no whitelist is configured, allow everyone.
-        if self._admin_jids:
-            sender_bare = msg["from"].bare.lower()
-            if sender_bare not in self._admin_jids:
-                log.warning("Command rejected: %s not in ADMIN_JIDS", sender_bare)
-                return False
-
         body = msg["body"]
         # For MUC, try to strip nick mention first
         if msg["type"] == "groupchat":
@@ -455,6 +471,23 @@ class HolmesBot(slixmpp.ClientXMPP):
                             "This command can only be used in private chat.",
                         )
                         return True
+
+                    # Admin access control: non-public plugins are restricted
+                    # to ADMIN_JIDS members. If no whitelist is configured,
+                    # allow everyone.
+                    if self._admin_jids:
+                        sender_bare = msg["from"].bare.lower()
+                        is_public = self._plugin_is_public(plugin)
+                        if sender_bare not in self._admin_jids and not is_public:
+                            log.warning(
+                                "Plugin '%s' rejected: %s not in ADMIN_JIDS",
+                                plugin.__class__.__name__,
+                                sender_bare,
+                            )
+                            await self.send_reply(
+                                JID(msg["from"].bare), msg["type"], "Not authorized."
+                            )
+                            return True
 
                     # Per-plugin access control
                     if plugin.allowed_jids:

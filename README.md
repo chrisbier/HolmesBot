@@ -124,7 +124,8 @@ All configuration is via environment variables:
 | `CALDAV_URL` | No | CALDAV server URL (calendar plugin) |
 | `CALDAV_USER` | No | CALDAV username |
 | `CALDAV_PASS` | No | CALDAV password |
-| `ADMIN_JIDS` | No | Comma-separated JIDs allowed to run commands |
+| `ADMIN_JIDS` | No | Comma-separated admin JIDs. When set, non-public plugins are restricted to these JIDs; public plugins (help, status, weather, search) stay usable by everyone |
+| `PUBLIC_COMMANDS` | No | Comma-separated command prefixes kept usable by everyone even when `ADMIN_JIDS` is set (e.g. `chat,remind,stats`) |
 | `OLLAMA_URL` | No | Ollama server URL. Default: `http://localhost:11434` |
 | `OLLAMA_MODEL` | No | Default LLM model. Default: `llama3.1` |
 | `OLLAMA_SYSTEM_PROMPT` | No | System prompt for LLM conversations |
@@ -159,6 +160,10 @@ All configuration is via environment variables:
 
 Optionally set `allowed_jids: frozenset[str]` on the plugin class to restrict
 which JIDs can use it (in addition to the global `ADMIN_JIDS` check).
+
+Set `public = True` on the plugin class to allow its commands from any JID
+even when `ADMIN_JIDS` is set (or list a command prefix in `PUBLIC_COMMANDS`).
+By default a new plugin is admin-only when `ADMIN_JIDS` is configured.
 
 ## Architecture
 

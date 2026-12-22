@@ -29,6 +29,7 @@ class SearchPlugin(Plugin):
     """
 
     description = "Web search via DuckDuckGo (top 5 results)"
+    public = True
 
     def __init__(self, searxng_url: str | None = None) -> None:
         self._searxng_url = (searxng_url or os.environ.get("SEARXNG_URL", "")).rstrip("/")

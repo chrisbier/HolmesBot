@@ -16,6 +16,7 @@ class StatusPlugin(Plugin):
     """
 
     description = "Bot health: ping, uptime, plugin count, memory"
+    public = True
 
     def __init__(self) -> None:
         self._start_time = time.time()

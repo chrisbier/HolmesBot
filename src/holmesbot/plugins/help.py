@@ -15,6 +15,7 @@ class HelpPlugin(Plugin):
     """
 
     description = "Show available commands and usage"
+    public = True
 
     def get_command_prefixes(self) -> list[str]:
         return ["help", "?"]

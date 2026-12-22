@@ -34,6 +34,7 @@ class WeatherPlugin(Plugin):
     """Weather forecast plugin using NWS API."""
 
     description = "5-day NWS weather forecast"
+    public = True
 
     def __init__(self, default_location: str = DEFAULT_LOCATION) -> None:
         self.default_location = default_location
