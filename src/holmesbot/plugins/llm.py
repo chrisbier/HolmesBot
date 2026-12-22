@@ -175,7 +175,7 @@ class LLMPlugin(Plugin):
         task = asyncio.create_task(self._reply_later(bot, msg, conv, args, note))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
-        return "Thinking... I'll reply when the model is done."
+        return "Thinking..."
 
     async def _reply_later(
         self,
