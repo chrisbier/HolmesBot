@@ -71,6 +71,10 @@ class HolmesBot(slixmpp.ClientXMPP):
 
         self._register_plugins()
         self._public_commands = self._parse_public_commands()
+        # MUC occupant map for identity resolution: room bare JID (lowercase)
+        # -> {nick (lowercase) -> real bare JID (lowercase)}. Populated from
+        # MUC presence so access control can act on the user, not the room.
+        self._muc_occupants: dict[str, dict[str, str]] = {}
 
         self.add_event_handler("session_start", self.session_start)
         self.add_event_handler("message", self.message)
@@ -85,6 +89,10 @@ class HolmesBot(slixmpp.ClientXMPP):
         # to a single room, use the events muc::room@server::presence,
         # muc::room@server::got_online, or muc::room@server::got_offline.
         self.add_event_handler(f"muc::{self.room}::got_online", self.muc_online)
+        # Presence tracking: map occupants to their real JIDs so MUC access
+        # control checks the user, not the room.
+        self.add_event_handler(f"muc::{self.room}::presence", self.muc_presence)
+        self.add_event_handler(f"muc::{self.room}::got_offline", self.muc_offline)
 
         # Here's how to access plugins once you've registered them:
         # self['xep_0030'].add_feature('echo_demo')
@@ -321,6 +329,42 @@ class HolmesBot(slixmpp.ClientXMPP):
                 )
             )
 
+    def muc_presence(self, presence: Any) -> None:
+        """Track an MUC occupant's real JID from a presence stanza.
+
+        MUC messages are addressed from the room JID (room@muc/nick), so
+        access control resolves the occupant's real JID from presence. The
+        MUC includes it in the presence <item> element when it shares real
+        JIDs (most servers do); when it doesn't, no mapping is kept and the
+        occupant is treated as unknown (see _resolve_sender_bare).
+        """
+        try:
+            nick = presence["muc"]["nick"]
+            room = presence["muc"]["room"]
+            real_jid = presence["muc"]["jid"]
+        except (KeyError, TypeError, AttributeError):
+            return
+        if not nick or not room:
+            return
+        occupants = self._muc_occupants.setdefault(str(room).lower(), {})
+        nick_key = str(nick).lower()
+        bare = getattr(real_jid, "bare", None)
+        if bare:
+            occupants[nick_key] = str(bare).lower()
+        else:
+            # Real JID hidden by the MUC: drop any stale mapping.
+            occupants.pop(nick_key, None)
+
+    def muc_offline(self, presence: Any) -> None:
+        """Forget an occupant when they leave the room."""
+        try:
+            nick = presence["muc"]["nick"]
+            room = presence["muc"]["room"]
+        except (KeyError, TypeError, AttributeError):
+            return
+        if nick and room:
+            self._muc_occupants.get(str(room).lower(), {}).pop(str(nick).lower(), None)
+
     def _register_plugins(self) -> None:
         """Instantiate and register all command plugins."""
         self._plugins.append(WeatherPlugin())
@@ -430,12 +474,35 @@ class HolmesBot(slixmpp.ClientXMPP):
             return True
         return any(p.lower() in self._public_commands for p in plugin.get_command_prefixes())
 
+    def _resolve_sender_bare(self, msg: Any) -> str:
+        """Resolve the sender's real bare JID (lowercase).
+
+        In DMs, msg["from"] is the user's JID. In MUC, msg["from"] is the
+        room (room@muc/nick); the occupant's real JID is looked up from the
+        presence-tracked occupants map. Falls back to the room's bare JID
+        when the occupant is unknown (presence not seen yet, or the MUC
+        does not share real JIDs), which keeps access checks fail-closed.
+        """
+        if msg.get("type") != "groupchat":
+            return str(msg["from"].bare).lower()
+        room = str(msg["from"].bare).lower()
+        nick = msg.get("mucnick")
+        if not nick:
+            resource = msg["from"].resource
+            nick = resource if isinstance(resource, str) and resource else None
+        if nick:
+            return self._muc_occupants.get(room, {}).get(str(nick).lower(), room)
+        return room
+
     async def _dispatch_plugins(self, msg: dict[str, Any]) -> bool:
         """Try to match message body against registered plugins.
 
         Returns True if a plugin handled the message.
         """
         body = msg["body"]
+        # Resolve the sender's real JID: in MUC this maps the room occupant
+        # to their user JID (access control must check the user, not the room)
+        sender_bare = self._resolve_sender_bare(msg)
         # For MUC, try to strip nick mention first
         if msg["type"] == "groupchat":
             stripped = self._strip_nick(body, self.nick)
@@ -451,7 +518,7 @@ class HolmesBot(slixmpp.ClientXMPP):
                     args = body[len(prefix) :].strip()
 
                     # Rate limiting: per-user command cooldown
-                    if not self._check_rate_limit(msg["from"].bare):
+                    if not self._check_rate_limit(sender_bare):
                         await self.send_reply(
                             JID(msg["from"].bare),
                             msg["type"],
@@ -476,7 +543,6 @@ class HolmesBot(slixmpp.ClientXMPP):
                     # to ADMIN_JIDS members. If no whitelist is configured,
                     # allow everyone.
                     if self._admin_jids:
-                        sender_bare = msg["from"].bare.lower()
                         is_public = self._plugin_is_public(plugin)
                         if sender_bare not in self._admin_jids and not is_public:
                             log.warning(
@@ -491,7 +557,6 @@ class HolmesBot(slixmpp.ClientXMPP):
 
                     # Per-plugin access control
                     if plugin.allowed_jids:
-                        sender_bare = msg["from"].bare.lower()
                         if sender_bare not in plugin.allowed_jids:
                             log.warning(
                                 "Plugin '%s' rejected: %s not in plugin allowed_jids",

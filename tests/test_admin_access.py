@@ -30,6 +30,7 @@ def _make_bot(
     bot._public_commands = public_commands
     bot._plugins = []
     bot._rate_limits = {}
+    bot._muc_occupants = {}
     from holmesbot.stats import StatsStore
 
     bot._stats_store = StatsStore(path="/dev/null")

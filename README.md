@@ -192,6 +192,10 @@ applies to it:
   - `PUBLIC_COMMANDS` (comma-separated command prefixes, e.g.
     `chat,remind,stats`) keeps specific admin-only commands usable by
     everyone even with `ADMIN_JIDS` set.
+  - *In MUC*, the sender's real JID is resolved from occupant presence
+    (nick → real JID), so `ADMIN_JIDS` works in rooms just like in DMs.
+    Occupants whose real JID is unknown (presence not seen yet, or the MUC
+    does not share real JIDs) are treated as non-admin.
 
 New plugins default to admin-only; set `public = True` (or list a prefix in
 `PUBLIC_COMMANDS`) to open them up.
@@ -269,15 +273,13 @@ self-contained task (fix → green gate → branch + PR).
   *entire* bot (all plugins, incoming messages) for up to ~30s (three sequential
   10s calls). Every other plugin already uses `asyncio.to_thread`.
   Fix: wrap each call in `asyncio.to_thread`.
-- [ ] **MUC rate limit is keyed on the room, not the user** — `src/holmesbot/holmesbot.py:438`.
-  `_check_rate_limit(msg["from"].bare)`; in a groupchat `.bare` is the room JID, so all
-  occupants in a room share one bucket — one spammer rate-limits the whole room.
-  Fix: key on the full `msg["from"]` (`room@server/nick`).
-- [ ] **MUC admin access control checks the room JID** — `src/holmesbot/holmesbot.py:417,461`.
-  `msg["from"].bare` is the room in MUC, which never matches `ADMIN_JIDS` (or per-plugin
-  `allowed_jids`) — so with `ADMIN_JIDS` set, *every* MUC command is rejected.
-  Fix: map occupant → real JID via `xep_0045` presence, restrict admin commands to DM,
-  or allow `room@server/nick` forms in the lists. (Related: issue #14.)
+- [x] **MUC rate limit is keyed on the room, not the user** — fixed: rate
+  limiting now uses the occupant's presence-resolved real JID, so occupants
+  in the same room have independent buckets.
+- [x] **MUC admin access control checks the room JID** — fixed: occupants
+  are mapped to their real JID via MUC presence (xep_0045) and checked
+  against `ADMIN_JIDS` / per-plugin `allowed_jids`. Occupants with unknown
+  real JIDs are treated as non-admin. (Related: issue #14.)
 - [ ] **A reminder is lost if its delivery fails** — `src/holmesbot/reminders.py:209` +
   `due()` at `:111-119`. `store.due()` removes the reminders and persists the removal
   *before* `send_fn` runs; if the XMPP send raises (transient, or not connected), the

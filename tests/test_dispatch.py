@@ -53,6 +53,7 @@ def _make_bot(plugins: list[Plugin]):
     bot._plugins = plugins
     bot.nick = "TestBot"
     bot.send_reply = AsyncMock()
+    bot._muc_occupants = {}
 
     def strip_nick(body: str, nick: str) -> str | None:
         prefix = f"@{nick}"
@@ -61,6 +62,10 @@ def _make_bot(plugins: list[Plugin]):
         return None
 
     bot._strip_nick = MagicMock(side_effect=strip_nick)
+
+    from holmesbot.holmesbot import HolmesBot
+
+    bot._resolve_sender_bare = lambda msg: HolmesBot._resolve_sender_bare(bot, msg)
     return bot
 
 
