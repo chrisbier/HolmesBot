@@ -8,12 +8,12 @@ through a plugin architecture. Supports OMEMO end-to-end encryption.
 
 | Feature | Description |
 |---------|-------------|
-| DM echo | Responds to private chat messages |
+| DM fallback | Replies to unmatched private chat messages with a help hint |
 | MUC participation | Joins a group chat room, responds to `@nick` mentions |
 | OMEMO encryption | End-to-end encrypted messaging (XEP-0384) |
 | Plugin system | Extensible command architecture — add features without touching core |
-| Admin access control | `ADMIN_JIDS` whitelist restricts who can run commands |
-| Per-plugin permissions | `allowed_jids` on each plugin for fine-grained access |
+| Admin access control | `ADMIN_JIDS` restricts non-public commands; `PUBLIC_COMMANDS` opts prefixes back in |
+| Per-plugin permissions | `public` / `allowed_jids` on each plugin for fine-grained access |
 | MUC history filter | Ignores XEP-0203 delayed-delivery history on join |
 | Forgejo integration | Query PRs and CI runs from the Forgejo/Gitea instance |
 | Reminders | Set persistent reminders with relative or absolute times |
@@ -159,11 +159,42 @@ All configuration is via environment variables:
 6. Run `bash scripts/check.sh` to verify everything passes.
 
 Optionally set `allowed_jids: frozenset[str]` on the plugin class to restrict
-which JIDs can use it (in addition to the global `ADMIN_JIDS` check).
+which JIDs can use it (checked after the `ADMIN_JIDS` public/admin tier).
 
 Set `public = True` on the plugin class to allow its commands from any JID
 even when `ADMIN_JIDS` is set (or list a command prefix in `PUBLIC_COMMANDS`).
 By default a new plugin is admin-only when `ADMIN_JIDS` is configured.
+
+## Access Control
+
+Commands are gated in this order — a message must pass each check that
+applies to it:
+
+1. **Match** — the message must start with a plugin's command prefix
+   (word-bounded). Unmatched DM text skips all access checks and gets the
+   fallback reply pointing at `help`.
+2. **Rate limit** — per-sender `RATE_LIMIT_MAX` commands per
+   `RATE_LIMIT_WINDOW` seconds; applies to public and admin commands alike.
+3. **DM-only** — `dm_only` plugins (e.g. `ha`) are rejected in MUC with a
+   "private chat only" notice, regardless of the sender.
+4. **Admin tier** — see below.
+5. **Per-plugin `allowed_jids`** — an optional finer whitelist checked last;
+   the sender must be in it to use that plugin.
+
+### The admin tier (step 4)
+
+- `ADMIN_JIDS` **unset** — every command is usable by everyone.
+- `ADMIN_JIDS` **set** (comma-separated bare JIDs, case-insensitive):
+  - *Public plugins* (`public = True` on the class) stay usable by anyone.
+    Currently: `help`/`?`, `ping`/`status`, `weather`/`w`, `search`/`s`.
+  - All other plugins are admin-only; non-whitelisted senders get a
+    "Not authorized." reply.
+  - `PUBLIC_COMMANDS` (comma-separated command prefixes, e.g.
+    `chat,remind,stats`) keeps specific admin-only commands usable by
+    everyone even with `ADMIN_JIDS` set.
+
+New plugins default to admin-only; set `public = True` (or list a prefix in
+`PUBLIC_COMMANDS`) to open them up.
 
 ## Architecture
 
@@ -292,7 +323,9 @@ self-contained task (fix → green gate → branch + PR).
 
 - All commands are indirect: the bot calls pre-built functions, never runs raw
   user input as shell commands.
-- `ADMIN_JIDS` (global) controls who can invoke any command.
+- Access control: with `ADMIN_JIDS` set, non-public plugins are restricted to
+  whitelisted JIDs; `PUBLIC_COMMANDS` and per-plugin `public`/`allowed_jids`
+  refine that (see Access Control).
 - Per-plugin `allowed_jids` restricts specific plugins to specific JIDs.
 - Blocked per-plugin commands get a "Not authorized." reply.
 - OMEMO keys are stored in a Docker volume, never in the image.
