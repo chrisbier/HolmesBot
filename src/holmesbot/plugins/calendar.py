@@ -80,7 +80,7 @@ class CalendarPlugin(Plugin):
     def _get_events(self, days: int) -> str:
         """Fetch and format events for the given number of days (synchronous)."""
         client = self._get_client()
-        principal = client.principal(self._username)  # type: ignore[no-untyped-call]
+        principal = client.principal()  # type: ignore[no-untyped-call]
         calendars = principal.calendars()
 
         if not calendars:
