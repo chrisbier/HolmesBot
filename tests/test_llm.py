@@ -440,7 +440,7 @@ class TestLLMBackground:
 
         with patch("requests.post", side_effect=slow_post):
             ack = await plugin.handle_command(bot, _bg_msg("chat hi"), "hello")
-            assert ack == "Thinking... I'll reply when the model is done."
+            assert ack == "Thinking..."
             assert bot.sent == []
 
             gate.set()
