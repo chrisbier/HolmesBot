@@ -7,7 +7,7 @@ on:
 
 jobs:
   check:
-    runs-on: ubuntu
+    runs-on: node
     steps:
       - uses: actions/checkout@v4
 
