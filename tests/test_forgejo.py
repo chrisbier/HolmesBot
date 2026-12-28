@@ -96,13 +96,15 @@ class TestForgejoPlugin:
         plugin = ForgejoPlugin(url="http://example.com/", token="tok")
         assert plugin._url == "http://example.com"
 
-    def test_no_token_required(self):
+    def test_no_token_required(self, monkeypatch):
         """Token is not required at construction, but at command time."""
+        monkeypatch.delenv("FORGEJO_TOKEN", raising=False)
         plugin = ForgejoPlugin()
         assert plugin._token == ""
 
     @pytest.mark.asyncio
-    async def test_no_token_error(self):
+    async def test_no_token_error(self, monkeypatch):
+        monkeypatch.delenv("FORGEJO_TOKEN", raising=False)
         plugin = ForgejoPlugin()
         msg = _make_msg("forgejo prs")
         result = await plugin.handle_command(None, msg, "prs")
