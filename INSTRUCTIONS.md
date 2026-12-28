@@ -24,9 +24,10 @@ Tooling is managed with [uv](https://docs.astral.sh/uv/). Python 3.13+.
 | Run the bot | `uv run python -m holmesbot` (needs the env vars below) |
 | Install the git pre-commit hook (once per clone) | `uv run pre-commit install` |
 
-There is no remote CI. The pre-commit hook runs `scripts/check.sh` on every
-commit, so a commit only succeeds if lint, `mypy --strict` and the tests pass.
-Never bypass it with `--no-verify`.
+Remote CI (Forgejo Actions) runs `scripts/check.sh` on push to `main` and on
+every pull request. Locally, the pre-commit hook runs the same `scripts/check.sh`
+on every commit, so a commit only succeeds if lint, `mypy --strict` and the tests
+pass. Never bypass it with `--no-verify`.
 
 ## Configuration
 
