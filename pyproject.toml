@@ -18,7 +18,7 @@ dependencies = [
 package-dir = "src"
 
 [tool.ruff]
-exclude = ["examples"]
+exclude = ["examples", ".venv"]
 line-length = 100
 
 [tool.ruff.lint]
