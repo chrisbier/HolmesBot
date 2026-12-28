@@ -24,6 +24,10 @@ def _make_bot(
     from holmesbot.holmesbot import HolmesBot
 
     bot = object.__new__(HolmesBot)
+    # object.__new__ bypasses XMLStream.__init__ (which normally sets
+    # _run_out_filters); without it, XMLStream.__del__ raises AttributeError
+    # when the object is garbage-collected.
+    bot._run_out_filters = None
     bot.nick = "TestBot"
     bot._omemo_data_path = None
     bot._admin_jids = admin_jids
